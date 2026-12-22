@@ -1,0 +1,2513 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Win FD Mobile — Windows 11 Style Launcher</title>
+  <style>
+    :root {
+      --glass-opacity: 0.72;
+      --glass-blur: 22px;
+      --font-family: Tahoma, Arial, system-ui, -apple-system, sans-serif;
+      --accent: #0078d4;
+      --accent-soft: rgba(0, 120, 212, 0.16);
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --home-cols: 3;
+      --tile-size: 74px;
+      --tile-radius: 16px;
+      --taskbar-h: 58px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --dim-level: 0;
+    }
+
+    body.dark-skin {
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+      font-family: inherit;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-family);
+      color: var(--text-main);
+      background: #9ec5ea;
+    }
+
+    /* WALLPAPER */
+    #wallpaper {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: background-image 0.35s ease, filter 0.3s ease;
+    }
+
+    #brightness-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(0, 0, 0, var(--dim-level));
+      pointer-events: none;
+      transition: background 0.15s ease;
+    }
+
+    /* FROSTED GLASS */
+    .glass {
+      background: rgba(255, 255, 255, var(--glass-opacity));
+      backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.58);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    }
+
+    .glass-subtle {
+      background: rgba(255, 255, 255, calc(var(--glass-opacity) * 0.78));
+      backdrop-filter: blur(calc(var(--glass-blur) * 0.8)) saturate(150%);
+      -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.8)) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.52);
+    }
+
+    body.dark-skin .glass {
+      background: rgba(15, 23, 42, var(--glass-opacity));
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+    }
+
+    body.dark-skin .glass-subtle {
+      background: rgba(30, 41, 59, calc(var(--glass-opacity) * 0.85));
+      border-color: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+    }
+
+    /* MAIN SHELL */
+    #launcher-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding-top: max(14px, var(--safe-top));
+    }
+
+    /* HOME SCREEN (CLEAN & SPACIOUS - NO MUSIC WIDGET HERE) */
+    #home-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 16px calc(var(--taskbar-h) + 28px + var(--safe-bottom));
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    #home-screen::-webkit-scrollbar { display: none; }
+
+    .clock-widget {
+      margin-top: 8px;
+      border-radius: 24px;
+      padding: 16px 26px 14px;
+      text-align: center;
+      min-width: 230px;
+      max-width: 320px;
+      width: fit-content;
+      transition: transform 0.2s ease;
+    }
+    .clock-widget:active { transform: scale(0.98); }
+
+    #home-time {
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -1px;
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+    }
+    body.dark-skin #home-time { color: #f8fafc; }
+
+    #home-date {
+      font-size: 14px;
+      font-weight: 600;
+      margin-top: 4px;
+      color: #1e293b;
+    }
+    body.dark-skin #home-date { color: #e2e8f0; }
+
+    .home-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: #334155;
+      font-weight: 600;
+    }
+    body.dark-skin .home-meta-row { color: #cbd5e1; }
+
+    .profile-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      cursor: pointer;
+    }
+    body.dark-skin .profile-pill {
+      background: rgba(30, 41, 59, 0.7);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-trial { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+    .dot-pro { background: #10b981; box-shadow: 0 0 6px #10b981; }
+
+    /* HOME SHORTCUT TILES */
+    #home-grid {
+      margin-top: 26px;
+      display: grid;
+      grid-template-columns: repeat(var(--home-cols), minmax(0, 1fr));
+      gap: 14px 12px;
+      width: 100%;
+      max-width: 440px;
+      justify-items: center;
+    }
+
+    body.desktop-mode #home-screen {
+      align-items: flex-start;
+      padding: 20px 28px calc(var(--taskbar-h) + 20px);
+    }
+    body.desktop-mode #home-grid {
+      max-width: 300px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .home-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .home-tile:active { transform: scale(0.92); }
+
+    .home-tile-icon {
+      width: var(--tile-size);
+      height: var(--tile-size);
+      border-radius: var(--tile-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .home-tile-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      color: #0f172a;
+      text-shadow: 0 1px 4px rgba(255, 255, 255, 0.9);
+      max-width: 86px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    body.dark-skin .home-tile-label {
+      color: #f8fafc;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+    }
+
+    /* FLOATING WINDOWS 11 TASKBAR */
+    #taskbar-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(10px + var(--safe-bottom));
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      pointer-events: none;
+    }
+
+    #taskbar {
+      pointer-events: auto;
+      height: var(--taskbar-h);
+      border-radius: 18px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: all 0.25s ease;
+    }
+    #taskbar::-webkit-scrollbar { display: none; }
+
+    /* DESKTOP MODE FULL-WIDTH DOCKED TASKBAR */
+    body.desktop-mode #taskbar-wrap {
+      bottom: 0;
+      padding: 0;
+      gap: 0;
+    }
+    body.desktop-mode #taskbar {
+      width: 100%;
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+      justify-content: space-between;
+      padding: 6px 16px;
+    }
+    body.desktop-mode #gesture-pill { display: none !important; }
+
+    .tb-center {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .tb-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      border: none;
+      background: transparent;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: inherit;
+      transition: background 0.16s ease, transform 0.12s ease;
+    }
+    .tb-btn:hover { background: rgba(255, 255, 255, 0.45); }
+    .tb-btn:active { transform: scale(0.88); }
+    .tb-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      width: 14px;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--accent);
+    }
+
+    #desktop-tray {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    body.desktop-mode #desktop-tray { display: flex; }
+
+    #gesture-pill {
+      pointer-events: auto;
+      width: 110px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    /* START MENU */
+    #start-menu {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--taskbar-h) + 22px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px) scale(0.97);
+      width: min(94vw, 660px);
+      max-height: calc(100vh - var(--taskbar-h) - 52px - var(--safe-top) - var(--safe-bottom));
+      border-radius: 24px;
+      padding: 16px;
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    #start-menu::-webkit-scrollbar { display: none; }
+    #start-menu.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    body.desktop-mode #start-menu {
+      width: min(92vw, 720px);
+      bottom: calc(var(--taskbar-h) + 12px);
+    }
+
+    .start-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.62);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    body.dark-skin .chip-btn {
+      background: rgba(30, 41, 59, 0.78);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+    }
+    .chip-btn:active { transform: scale(0.94); }
+    .chip-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .icon-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    body.dark-skin .icon-circle {
+      background: rgba(30, 41, 59, 0.78);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+    }
+
+    .start-columns {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 560px) {
+      .start-columns {
+        grid-template-columns: 195px 1fr;
+      }
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 250px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .recent-list::-webkit-scrollbar { display: none; }
+
+    .recent-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    .recent-item:hover { background: rgba(255, 255, 255, 0.55); }
+    body.dark-skin .recent-item:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .o365-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .o365-tile {
+      border-radius: 14px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      transition: transform 0.14s ease;
+    }
+    .o365-tile:active { transform: scale(0.94); }
+
+    /* NATURAL MUSIC PLAYER INSIDE START MENU */
+    #music-card {
+      margin-top: 10px;
+      border-radius: 18px;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      background: rgba(255, 255, 255, 0.65);
+      transition: all 0.25s ease;
+    }
+    #music-card.skin-ocean {
+      background: linear-gradient(135deg, rgba(219, 234, 254, 0.88), rgba(186, 230, 253, 0.82));
+      border-color: rgba(14, 165, 233, 0.35);
+    }
+    #music-card.skin-velvet {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.88));
+      color: #f8fafc;
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+    #music-card.skin-minimal {
+      background: rgba(255, 255, 255, 0.38);
+      border-color: rgba(255, 255, 255, 0.48);
+    }
+
+    .music-top {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .album-art {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.35);
+      transition: transform 0.3s ease;
+    }
+    .album-art.playing {
+      animation: gentlePulse 2.4s infinite ease-in-out;
+    }
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .music-info { flex: 1; min-width: 0; }
+    .music-title {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .music-artist {
+      font-size: 11px;
+      opacity: 0.78;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .seek-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 9px;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .music-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      gap: 4px;
+    }
+    .m-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .m-btn:hover { background: rgba(125, 125, 125, 0.16); }
+    .m-btn.primary {
+      width: 38px;
+      height: 38px;
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(0, 120, 212, 0.35);
+    }
+    .m-btn.active { color: var(--accent); background: var(--accent-soft); }
+
+    #waveform-canvas {
+      width: 100%;
+      height: 30px;
+      margin-top: 6px;
+      border-radius: 8px;
+      display: none;
+    }
+    #waveform-canvas.show { display: block; }
+
+    /* SOCIAL HUB ROW */
+    .social-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .social-btn {
+      border-radius: 14px;
+      padding: 9px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.62);
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-main);
+      transition: transform 0.13s ease;
+    }
+    body.dark-skin .social-btn {
+      background: rgba(30, 41, 59, 0.78);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+    }
+    .social-btn:active { transform: scale(0.92); }
+
+    /* START SEARCH FOOTER */
+    .start-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      flex: 1;
+      min-width: 180px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+    body.dark-skin .search-box {
+      background: rgba(30, 41, 59, 0.88);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+    .search-box input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      outline: none;
+      font-size: 12.5px;
+      color: var(--text-main);
+    }
+
+    /* FLOATING WINDOWS / MODALS */
+    #windows-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      pointer-events: none;
+    }
+
+    .app-window {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(94vw, 520px);
+      max-height: 82vh;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: auto;
+      box-shadow: 0 22px 55px rgba(15, 23, 42, 0.28);
+    }
+    .app-window.maximized {
+      top: 0 !important;
+      left: 0 !important;
+      transform: none !important;
+      width: 100vw !important;
+      height: calc(100vh - var(--taskbar-h) - var(--safe-bottom)) !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+    }
+
+    .win-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+      cursor: move;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .win-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .win-act {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(125, 125, 125, 0.16);
+      color: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .win-act.close:hover { background: #ef4444; color: #fff; }
+    .win-body {
+      padding: 14px;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 13px;
+    }
+
+    /* TABS & FORMS */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(125, 125, 125, 0.2);
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(125, 125, 125, 0.25);
+      background: rgba(255, 255, 255, 0.4);
+      color: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid rgba(125, 125, 125, 0.3);
+      background: rgba(255, 255, 255, 0.72);
+      color: #0f172a;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(125, 125, 125, 0.25);
+      background: rgba(255, 255, 255, 0.65);
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+    .btn-danger {
+      background: #ef4444;
+      color: #fff;
+      border-color: transparent;
+    }
+
+    /* QUICK CONTROL CENTER */
+    #quick-center {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      width: min(92vw, 380px);
+      border-radius: 22px;
+      padding: 14px;
+      z-index: 65;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #quick-center.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* LOCK SCREEN */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 72px 24px 48px;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      color: #fff;
+      text-align: center;
+    }
+    #lock-screen.open { display: flex; }
+
+    /* TOAST */
+    #toast {
+      position: fixed;
+      top: calc(16px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 9999;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* MINI APP GRIDS */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .calc-btn {
+      padding: 14px 0;
+      border-radius: 12px;
+      border: 1px solid rgba(125, 125, 125, 0.22);
+      background: rgba(255, 255, 255, 0.65);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+      margin-top: 8px;
+    }
+    .cal-cell {
+      padding: 8px 2px;
+      border-radius: 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .cal-cell.today {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+    }
+    .cal-cell.has-event {
+      outline: 2px solid #f59e0b;
+    }
+    .code-box {
+      background: #0f172a;
+      color: #38bdf8;
+      padding: 10px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 11px;
+      overflow-x: auto;
+      user-select: text;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <div id="wallpaper"></div>
+  <div id="brightness-overlay"></div>
+
+  <!-- MAIN SHELL -->
+  <div id="launcher-shell">
+    <!-- CLEAN HOME SCREEN (NO MUSIC WIDGET HERE) -->
+    <main id="home-screen">
+      <div class="clock-widget glass" id="home-clock-widget" title="Ketuk untuk atur waktu">
+        <div id="home-time">12:30</div>
+        <div id="home-date">Rabu, 23 Des 2026</div>
+        <div class="home-meta-row">
+          <span id="home-weather">🌤 26°C | Mataram</span>
+        </div>
+        <div class="profile-pill" id="home-profile-pill">
+          <span class="dot dot-trial" id="home-license-dot"></span>
+          <span>Win FD Mobile</span>
+        </div>
+      </div>
+
+      <div id="home-grid"></div>
+    </main>
+  </div>
+
+  <!-- START MENU (CONTAINS INTEGRATED MUSIC PLAYER, O365, RECENT APPS, SOCIAL HUB) -->
+  <section id="start-menu" class="glass" aria-label="Start Menu">
+    <div class="start-header">
+      <button class="chip-btn" id="start-profile-btn">
+        <span class="dot dot-trial" id="start-license-dot"></span>
+        <span>Win FD Mobile</span>
+        <span id="start-license-text" style="font-size:10px;opacity:.75;">TRIAL</span>
+      </button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="chip-btn" id="desktop-mode-btn">🖥 Desktop / HDMI</button>
+        <button class="icon-circle" id="start-settings-btn" title="Pengaturan">⚙</button>
+        <button class="icon-circle" id="start-lock-btn" title="Kunci Layar">⏻</button>
+      </div>
+    </div>
+
+    <div class="start-columns">
+      <!-- LEFT: RECENTLY USED + ANDROID APPS -->
+      <div>
+        <div class="section-title">
+          <span>Recently used</span>
+          <span id="android-apps-count" style="font-size:10px;"></span>
+        </div>
+        <div class="recent-list" id="recent-list"></div>
+      </div>
+
+      <!-- RIGHT: O365 & APPS + INTEGRATED NATURAL MUSIC PLAYER -->
+      <div>
+        <div class="section-title"><span>O365 &amp; Apps</span></div>
+        <div class="o365-grid" id="o365-grid"></div>
+
+        <!-- MUSIC PLAYER STRICTLY INSIDE START MENU -->
+        <div id="music-card">
+          <div class="music-top">
+            <div class="album-art" id="album-art">♫</div>
+            <div class="music-info">
+              <div class="music-title" id="music-title">Midnight Horizon (Win FD Demo)</div>
+              <div class="music-artist" id="music-artist">Built-in Web Audio • Trial Mode</div>
+            </div>
+            <button class="m-btn" id="btn-music-lib" title="Pustaka Musik">☰</button>
+          </div>
+          <canvas id="waveform-canvas"></canvas>
+          <div class="seek-row">
+            <span id="music-cur">0:00</span>
+            <input type="range" id="music-seek" min="0" max="100" value="0" style="flex:1;" />
+            <span id="music-dur">0:32</span>
+          </div>
+          <div class="music-controls">
+            <button class="m-btn" id="btn-shuffle" title="Shuffle">🔀</button>
+            <button class="m-btn" id="btn-prev" title="Sebelumnya">⏮</button>
+            <button class="m-btn primary" id="btn-play" title="Play / Pause">▶</button>
+            <button class="m-btn" id="btn-next" title="Berikutnya">⏭</button>
+            <button class="m-btn" id="btn-repeat" title="Repeat">🔁</button>
+            <button class="m-btn" id="btn-wave" title="Visualizer">〰</button>
+            <button class="m-btn" id="btn-mute" title="Mute">🔊</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOCIAL HUB ROW -->
+    <div>
+      <div class="section-title">
+        <span>Social Hub</span>
+        <span style="font-size:10px;opacity:.75;">Terintegrasi 1 Panel</span>
+      </div>
+      <div class="social-row" id="start-social-row"></div>
+    </div>
+
+    <!-- FOOTER SEARCH + TIME -->
+    <div class="start-footer">
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="start-search" placeholder="Search apps or ask Win FD..." />
+        <button class="m-btn" id="btn-voice-search" title="Pencarian Suara" style="width:26px;height:26px;">🎤</button>
+      </div>
+      <button class="chip-btn" id="start-time-pill">12:30</button>
+    </div>
+  </section>
+
+  <!-- FLOATING TASKBAR -->
+  <div id="taskbar-wrap">
+    <nav id="taskbar" class="glass" aria-label="Taskbar">
+      <div class="tb-center" id="taskbar-icons">
+        <button class="tb-btn" id="tb-start" title="Start Menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="2" width="9" height="9" rx="2" fill="#0078d4"/>
+            <rect x="13" y="2" width="9" height="9" rx="2" fill="#2b88d8"/>
+            <rect x="2" y="13" width="9" height="9" rx="2" fill="#005a9e"/>
+            <rect x="13" y="13" width="9" height="9" rx="2" fill="#4fa6ee"/>
+          </svg>
+        </button>
+        <button class="tb-btn" id="tb-search" title="Cari">🔍</button>
+        <button class="tb-btn" id="tb-taskview" title="Task View">⧉</button>
+        <button class="tb-btn" id="tb-browser" title="Browser">🌐</button>
+        <button class="tb-btn" id="tb-explorer" title="File Explorer">📁</button>
+        <button class="tb-btn" id="tb-music" title="Musik (Start Menu)">🎵</button>
+        <button class="tb-btn" id="tb-youtube" title="YouTube">▶️</button>
+        <button class="tb-btn" id="tb-social" title="Social Hub">💬</button>
+        <button class="tb-btn" id="tb-notes" title="Catatan">📝</button>
+        <button class="tb-btn" id="tb-settings" title="Pengaturan">⚙️</button>
+      </div>
+      <div id="desktop-tray">
+        <span id="tray-hdmi" style="display:none;color:#0078d4;">HDMI</span>
+        <span id="tray-battery">🔋 92%</span>
+        <span id="tray-fullscreen" title="Fullscreen">⛶</span>
+        <span id="tray-clock">12:30</span>
+      </div>
+    </nav>
+    <div id="gesture-pill" title="Usap ke atas untuk Start Menu"></div>
+  </div>
+
+  <!-- QUICK CONTROL CENTER (SWIPE DOWN) -->
+  <section id="quick-center" class="glass">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>Quick Control Center</strong>
+      <button class="win-act close" id="qc-close">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+      <button class="btn" id="qc-desktop">🖥 Desktop</button>
+      <button class="btn" id="qc-fullscreen">⛶ Fullscreen</button>
+      <button class="btn" id="qc-notif">🔔 Notif</button>
+      <button class="btn" id="qc-wifi">📶 Wi-Fi</button>
+      <button class="btn" id="qc-bt">ᛒ Bluetooth</button>
+      <button class="btn" id="qc-settings">⚙ Setelan</button>
+    </div>
+    <div class="field">
+      <label><span>Kecerahan Layar</span><span id="qc-bright-val">100%</span></label>
+      <input type="range" id="qc-bright" min="30" max="100" value="100" style="width:100%;" />
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+      <span id="qc-battery">🔋 Baterai: 92%</span>
+      <span id="qc-time">12:30</span>
+    </div>
+  </section>
+
+  <!-- LOCK SCREEN (DOUBLE TAP WALLPAPER) -->
+  <div id="lock-screen">
+    <div>
+      <div id="lock-time" style="font-size:64px;font-weight:700;line-height:1;">12:30</div>
+      <div id="lock-date" style="font-size:18px;margin-top:8px;font-weight:600;">Rabu, 23 Des 2026</div>
+      <div id="lock-weather" style="font-size:14px;margin-top:6px;opacity:.85;">🌤 26°C | Mataram</div>
+    </div>
+    <div>
+      <div style="font-size:13px;opacity:.85;margin-bottom:12px;">Ketuk atau usap ke atas untuk membuka Win FD Mobile</div>
+      <button class="btn btn-primary" id="btn-unlock">Buka Kunci</button>
+    </div>
+  </div>
+
+  <!-- ACTIVE WINDOWS LAYER -->
+  <div id="windows-layer"></div>
+
+  <!-- HIDDEN INPUTS & AUDIO -->
+  <input type="file" id="global-audio-input" accept="audio/*" multiple style="display:none;" />
+  <input type="file" id="global-wp-input" accept="image/*" style="display:none;" />
+  <audio id="audio-el" crossorigin="anonymous"></audio>
+  <div id="toast"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========== WALLPAPER PRESETS (100% OFFLINE SVG/GRADIENT) ========== */
+      const BLOOM_LIGHT_SVG = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 1600'>
+          <defs>
+            <linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'>
+              <stop offset='0%' stop-color='#d8e9fa'/>
+              <stop offset='50%' stop-color='#a6ccf0'/>
+              <stop offset='100%' stop-color='#6daae3'/>
+            </linearGradient>
+            <linearGradient id='p1' x1='0' y1='0' x2='1' y2='1'>
+              <stop offset='0%' stop-color='#2b88f0'/>
+              <stop offset='100%' stop-color='#0b4bb3'/>
+            </linearGradient>
+            <linearGradient id='p2' x1='0' y1='1' x2='1' y2='0'>
+              <stop offset='0%' stop-color='#0a3d91'/>
+              <stop offset='100%' stop-color='#48a5ff'/>
+            </linearGradient>
+            <linearGradient id='p3' x1='0' y1='0' x2='0' y2='1'>
+              <stop offset='0%' stop-color='#6bc0ff'/>
+              <stop offset='100%' stop-color='#1565c0'/>
+            </linearGradient>
+          </defs>
+          <rect width='1200' height='1600' fill='url(#bg)'/>
+          <g opacity='0.94'>
+            <path d='M600,760 C460,480 220,460 170,690 C130,870 360,970 600,820 Z' fill='url(#p1)'/>
+            <path d='M600,760 C740,460 1000,450 1040,680 C1080,880 840,980 600,820 Z' fill='url(#p2)'/>
+            <path d='M600,770 C370,760 220,980 340,1150 C460,1300 620,1090 600,820 Z' fill='url(#p3)'/>
+            <path d='M600,770 C830,760 990,990 860,1160 C730,1310 580,1090 600,820 Z' fill='url(#p1)'/>
+            <path d='M600,740 C490,460 600,320 690,470 C740,560 680,700 600,780 Z' fill='url(#p3)' opacity='0.9'/>
+          </g>
+        </svg>`
+      )}")`;
+
+      const WALLPAPERS = {
+        bloomLight: { name: "Bloom Light", bg: BLOOM_LIGHT_SVG, dark: false },
+        bloomDark: {
+          name: "Bloom Dark",
+          bg: "radial-gradient(circle at 50% 45%, #1d4ed8 0%, #0f172a 58%, #020617 100%)",
+          dark: true
+        },
+        auroraTeal: {
+          name: "Aurora Teal",
+          bg: "linear-gradient(150deg, #ccfbf1 0%, #38bdf8 45%, #1e3a8a 100%)",
+          dark: false
+        },
+        sunsetGlass: {
+          name: "Sunset Glass",
+          bg: "linear-gradient(155deg, #fde68a 0%, #fb7185 45%, #4f46e5 100%)",
+          dark: false
+        },
+        midnightDark: {
+          name: "Midnight Dark",
+          bg: "linear-gradient(160deg, #1e293b 0%, #0f172a 50%, #020617 100%)",
+          dark: true
+        }
+      };
+
+      /* ========== DEFAULT STATE & PERSISTENCE ========== */
+      const DEFAULT_STATE = {
+        glassOpacity: 0.74,
+        glassBlur: 22,
+        fontFamily: "Tahoma, Arial, system-ui, sans-serif",
+        homeCols: 3,
+        tileSize: "sedang",
+        wallpaperPreset: "bloomLight",
+        customWallpaper: "",
+        musicSkin: "light",
+        showGesturePill: true,
+        desktopMode: false,
+        brightness: 100,
+        time: {
+          is24h: true,
+          showSeconds: false,
+          locale: "id",
+          location: "Mataram",
+          weather: "🌤 26°C",
+          manualEnabled: false,
+          manualFrozen: false,
+          manualTimestamp: null,
+          manualOffsetMs: 0
+        },
+        license: {
+          pro: false,
+          serial: "",
+          scriptUrl: ""
+        },
+        jamendoClientId: "",
+        driveScriptUrl: "",
+        playlists: [{ name: "Favorit Saya", tracks: [] }],
+        notes: [{ id: "n1", title: "Selamat Datang", content: "Win FD Mobile aktif!\nDeveloper: by : ahmad fd" }],
+        events: {},
+        photos: []
+      };
+
+      let state = loadState();
+      let androidApps = [];
+      let batteryLevel = 92;
+      let batteryCharging = false;
+      let openWindows = new Map();
+      let zCounter = 60;
+      let activeCamStream = null;
+      let camFacing = "environment";
+
+      /* DEVICE ID */
+      function getDeviceId() {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.getDeviceId === "function") {
+            const id = window.AndroidBridge.getDeviceId();
+            if (id) return String(id);
+          }
+        } catch (e) {}
+        let id = localStorage.getItem("winfd_device_id");
+        if (!id) {
+          id = "WINFD-" + Math.random().toString(36).substring(2, 6).toUpperCase() + "-" +
+               Date.now().toString(36).slice(-4).toUpperCase();
+          localStorage.setItem("winfd_device_id", id);
+        }
+        return id;
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem("winfd_state_v2");
+          if (!raw) return structuredClone(DEFAULT_STATE);
+          const parsed = JSON.parse(raw);
+          return {
+            ...structuredClone(DEFAULT_STATE),
+            ...parsed,
+            time: { ...DEFAULT_STATE.time, ...(parsed.time || {}) },
+            license: { ...DEFAULT_STATE.license, ...(parsed.license || {}) }
+          };
+        } catch (e) {
+          return structuredClone(DEFAULT_STATE);
+        }
+      }
+
+      function saveState() {
+        try { localStorage.setItem("winfd_state_v2", JSON.stringify(state)); } catch (e) {}
+      }
+
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 2300);
+      }
+
+      function requirePro(featureName) {
+        if (state.license.pro) return true;
+        toast(`Fitur "${featureName}" memerlukan lisensi Pro.`);
+        openLicenseWindow();
+        return false;
+      }
+
+      /* ========== SOCIAL & APP DEFINITIONS ========== */
+      const SOCIAL_APPS = [
+        { id: "facebook", name: "Facebook", emoji: "📘", pkg: "com.facebook.katana", url: "https://m.facebook.com" },
+        { id: "x", name: "X", emoji: "𝕏", pkg: "com.twitter.android", url: "https://x.com" },
+        { id: "instagram", name: "Instagram", emoji: "📸", pkg: "com.instagram.android", url: "https://instagram.com" },
+        { id: "tiktok", name: "TikTok", emoji: "🎵", pkg: "com.zhiliaoapp.musically", url: "https://tiktok.com" },
+        { id: "youtube", name: "YouTube", emoji: "▶️", pkg: "com.google.android.youtube", url: "https://m.youtube.com" },
+        { id: "whatsapp", name: "WhatsApp", emoji: "💬", pkg: "com.whatsapp", url: "https://web.whatsapp.com" }
+      ];
+
+      const HOME_SHORTCUTS = [
+        { id: "phone", name: "Phone", emoji: "📞", bg: "rgba(187,247,208,0.85)", action: () => openPhoneWindow() },
+        { id: "camera", name: "Camera", emoji: "📷", bg: "rgba(226,232,240,0.88)", action: () => openCameraWindow() },
+        { id: "whatsapp", name: "WhatsApp", emoji: "💬", bg: "rgba(187,247,208,0.9)", action: () => launchExternalApp("com.whatsapp", "https://web.whatsapp.com", "WhatsApp") },
+        { id: "social", name: "Social Hub", emoji: "🌐", bg: "rgba(219,234,254,0.88)", action: () => openSocialHubWindow() },
+        { id: "desktop", name: "Desktop / HDMI", emoji: "🖥", bg: "rgba(191,219,254,0.9)", action: () => toggleDesktopMode() },
+        { id: "gallery", name: "Gallery", emoji: "🖼", bg: "rgba(243,232,255,0.88)", action: () => openGalleryWindow() }
+      ];
+
+      const O365_TILES = [
+        { name: "PowerPoint", emoji: "📊", bg: "rgba(254,215,170,0.75)", url: "https://www.office.com/launch/powerpoint" },
+        { name: "Excel", emoji: "📗", bg: "rgba(187,247,208,0.75)", url: "https://www.office.com/launch/excel" },
+        { name: "Outlook", emoji: "📧", bg: "rgba(191,219,254,0.75)", url: "https://outlook.live.com" },
+        { name: "Word", emoji: "📘", bg: "rgba(219,234,254,0.8)", url: "https://www.office.com/launch/word" },
+        { name: "OneNote", emoji: "🟣", bg: "rgba(233,213,255,0.78)", action: () => openNotesWindow() },
+        { name: "Teams", emoji: "👥", bg: "rgba(199,210,254,0.78)", action: () => openSocialHubWindow() }
+      ];
+
+      const RECENT_APPS = [
+        { name: "Mail / Outlook", emoji: "📧", action: () => launchExternalApp("com.microsoft.office.outlook", "https://outlook.live.com", "Outlook") },
+        { name: "Notes / OneNote", emoji: "📝", action: () => openNotesWindow() },
+        { name: "PowerPoint", emoji: "📊", action: () => launchExternalApp("com.microsoft.office.powerpoint", "https://www.office.com/launch/powerpoint", "PowerPoint") },
+        { name: "Photos / Gallery", emoji: "🖼", action: () => openGalleryWindow() },
+        { name: "Word / Docs", emoji: "📘", action: () => launchExternalApp("com.microsoft.office.word", "https://www.office.com/launch/word", "Word") },
+        { name: "Social Hub", emoji: "💬", action: () => openSocialHubWindow() },
+        { name: "File Explorer", emoji: "📁", action: () => openExplorerWindow() },
+        { name: "Calculator", emoji: "🧮", action: () => openCalcWindow() },
+        { name: "Camera", emoji: "📷", action: () => openCameraWindow() },
+        { name: "Calendar", emoji: "📅", action: () => openCalendarWindow() },
+        { name: "Phone", emoji: "📞", action: () => openPhoneWindow() }
+      ];
+
+      function launchExternalApp(pkg, url, label) {
+        closeStartMenu();
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.openApp === "function") {
+            const ok = window.AndroidBridge.openApp(pkg);
+            if (ok !== false) {
+              toast(`Membuka ${label}...`);
+              return;
+            }
+          }
+        } catch (e) {}
+        window.open(url, "_blank", "noopener,noreferrer");
+        toast(`Membuka ${label} (Web)`);
+      }
+
+      /* ========== APPLY THEME & CUSTOMIZATION ========== */
+      function applyAppearance() {
+        const root = document.documentElement;
+        root.style.setProperty("--glass-opacity", String(state.glassOpacity));
+        root.style.setProperty("--glass-blur", state.glassBlur + "px");
+        root.style.setProperty("--font-family", state.fontFamily);
+        root.style.setProperty("--home-cols", String(state.homeCols));
+        const sizeMap = { kecil: 62, sedang: 74, besar: 88 };
+        root.style.setProperty("--tile-size", (sizeMap[state.tileSize] || 74) + "px");
+        root.style.setProperty("--dim-level", String((100 - state.brightness) / 100 * 0.65));
+
+        const wpEl = document.getElementById("wallpaper");
+        const preset = WALLPAPERS[state.wallpaperPreset] || WALLPAPERS.bloomLight;
+        if (state.customWallpaper) {
+          wpEl.style.backgroundImage = `url("${state.customWallpaper}")`;
+          document.body.classList.remove("dark-skin");
+        } else {
+          wpEl.style.backgroundImage = preset.bg;
+          document.body.classList.toggle("dark-skin", !!preset.dark);
+        }
+
+        const mCard = document.getElementById("music-card");
+        mCard.className = "";
+        if (state.musicSkin && state.musicSkin !== "light") {
+          mCard.classList.add("skin-" + state.musicSkin);
+        }
+
+        document.getElementById("gesture-pill").style.display = state.showGesturePill ? "block" : "none";
+        document.body.classList.toggle("desktop-mode", !!state.desktopMode);
+        document.getElementById("desktop-mode-btn").classList.toggle("active", !!state.desktopMode);
+        document.getElementById("tray-hdmi").style.display = state.desktopMode ? "inline" : "none";
+
+        const isPro = !!state.license.pro;
+        document.getElementById("home-license-dot").className = "dot " + (isPro ? "dot-pro" : "dot-trial");
+        document.getElementById("start-license-dot").className = "dot " + (isPro ? "dot-pro" : "dot-trial");
+        document.getElementById("start-license-text").textContent = isPro ? "PRO" : "TRIAL";
+      }
+
+      /* ========== RENDER STATIC UI ========== */
+      function renderHomeGrid() {
+        const grid = document.getElementById("home-grid");
+        grid.innerHTML = "";
+        HOME_SHORTCUTS.forEach((item) => {
+          const el = document.createElement("div");
+          el.className = "home-tile";
+          el.innerHTML = `
+            <div class="home-tile-icon glass-subtle" style="background:${item.bg};">${item.emoji}</div>
+            <div class="home-tile-label">${item.name}</div>
+          `;
+          el.addEventListener("click", item.action);
+          grid.appendChild(el);
+        });
+      }
+
+      function renderStartLists(filter = "") {
+        const q = filter.trim().toLowerCase();
+        const recentEl = document.getElementById("recent-list");
+        recentEl.innerHTML = "";
+
+        const combined = [
+          ...RECENT_APPS,
+          ...androidApps.map((a) => ({
+            name: a.name || a.label || a.packageName || "App",
+            emoji: "📱",
+            action: () => launchExternalApp(a.packageName || a.pkg, "", a.name || "App")
+          }))
+        ].filter((a) => !q || a.name.toLowerCase().includes(q));
+
+        combined.forEach((app) => {
+          const row = document.createElement("div");
+          row.className = "recent-item";
+          row.innerHTML = `<span style="font-size:16px;">${app.emoji}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${app.name}</span>`;
+          row.addEventListener("click", () => { closeStartMenu(); app.action(); });
+          recentEl.appendChild(row);
+        });
+
+        document.getElementById("android-apps-count").textContent =
+          androidApps.length ? `${androidApps.length} Android` : "";
+
+        const o365El = document.getElementById("o365-grid");
+        o365El.innerHTML = "";
+        O365_TILES.filter((t) => !q || t.name.toLowerCase().includes(q)).forEach((t) => {
+          const el = document.createElement("div");
+          el.className = "o365-tile";
+          el.style.background = t.bg;
+          el.innerHTML = `<span style="font-size:22px;">${t.emoji}</span><span>${t.name}</span>`;
+          el.addEventListener("click", () => {
+            closeStartMenu();
+            if (t.action) t.action();
+            else window.open(t.url, "_blank", "noopener,noreferrer");
+          });
+          o365El.appendChild(el);
+        });
+
+        const socEl = document.getElementById("start-social-row");
+        socEl.innerHTML = "";
+        SOCIAL_APPS.forEach((s) => {
+          const b = document.createElement("button");
+          b.className = "social-btn";
+          b.innerHTML = `<span style="font-size:18px;">${s.emoji}</span><span>${s.name}</span>`;
+          b.addEventListener("click", () => launchExternalApp(s.pkg, s.url, s.name));
+          socEl.appendChild(b);
+        });
+      }
+
+      /* ========== FULL TIME CONTROL ========== */
+      function getCurrentDisplayDate() {
+        const t = state.time;
+        if (t.manualEnabled && t.manualTimestamp) {
+          if (t.manualFrozen) return new Date(t.manualTimestamp);
+          return new Date(Date.now() + (t.manualOffsetMs || 0));
+        }
+        return new Date();
+      }
+
+      function updateClocks() {
+        const d = getCurrentDisplayDate();
+        const t = state.time;
+        const locale = t.locale === "en" ? "en-US" : "id-ID";
+        const timeStr = d.toLocaleTimeString(locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: t.showSeconds ? "2-digit" : undefined,
+          hour12: !t.is24h
+        });
+        const dateStr = d.toLocaleDateString(locale, {
+          weekday: "long",
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        });
+        document.getElementById("home-time").textContent = timeStr;
+        document.getElementById("home-date").textContent = dateStr;
+        document.getElementById("home-weather").textContent = `${t.weather} | ${t.location}`;
+        document.getElementById("start-time-pill").textContent = timeStr;
+        document.getElementById("tray-clock").textContent = timeStr;
+        document.getElementById("qc-time").textContent = timeStr;
+        document.getElementById("lock-time").textContent = timeStr;
+        document.getElementById("lock-date").textContent = dateStr;
+        document.getElementById("lock-weather").textContent = `${t.weather} | ${t.location}`;
+        document.getElementById("tray-battery").textContent = (batteryCharging ? "⚡ " : "🔋 ") + batteryLevel + "%";
+        document.getElementById("qc-battery").textContent = `🔋 Baterai: ${batteryLevel}%${batteryCharging ? " (Mengisi)" : ""}`;
+      }
+
+      /* ========== START MENU & QUICK CENTER ========== */
+      function toggleStartMenu(focusMusic = false) {
+        const sm = document.getElementById("start-menu");
+        document.getElementById("quick-center").classList.remove("open");
+        const willOpen = focusMusic ? true : !sm.classList.contains("open");
+        sm.classList.toggle("open", willOpen);
+        document.getElementById("tb-start").classList.toggle("active", willOpen);
+        if (willOpen && focusMusic) {
+          setTimeout(() => document.getElementById("music-card").scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+        }
+      }
+      function closeStartMenu() {
+        document.getElementById("start-menu").classList.remove("open");
+        document.getElementById("tb-start").classList.remove("active");
+      }
+
+      function toggleDesktopMode(force) {
+        state.desktopMode = typeof force === "boolean" ? force : !state.desktopMode;
+        saveState();
+        applyAppearance();
+        toast(state.desktopMode ? "Desktop Mode (HDMI / TV) Aktif" : "Mode Ponsel Aktif");
+      }
+
+      function toggleFullscreen() {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.setImmersiveMode === "function") {
+            window.AndroidBridge.setImmersiveMode(true);
+            toast("Mode Full Screen Immersive aktif");
+            return;
+          }
+        } catch (e) {}
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+          toast("Mode Full Screen diminta");
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      /* ========== INTEGRATED MUSIC PLAYER (DEMO SYNTH + LOCAL + AUDIUS + DRIVE) ========== */
+      const audioEl = document.getElementById("audio-el");
+      let tracks = [
+        {
+          id: "demo-1",
+          title: "Midnight Horizon (Win FD Demo)",
+          artist: "Built-in Web Audio • Trial Mode",
+          source: "demo",
+          duration: 32
+        }
+      ];
+      let currentIdx = 0;
+      let isPlaying = false;
+      let isShuffle = false;
+      let isRepeat = false;
+      let showWave = false;
+      let audioCtx = null;
+      let synthTimer = null;
+      let synthPos = 0;
+      let waveRaf = null;
+
+      function fmtSec(s) {
+        s = Math.max(0, Math.floor(s || 0));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function updateMusicUI() {
+        const t = tracks[currentIdx] || tracks[0];
+        document.getElementById("music-title").textContent = t.title;
+        document.getElementById("music-artist").textContent = t.artist;
+        document.getElementById("btn-play").textContent = isPlaying ? "⏸" : "▶";
+        document.getElementById("album-art").classList.toggle("playing", isPlaying);
+        document.getElementById("btn-shuffle").classList.toggle("active", isShuffle);
+        document.getElementById("btn-repeat").classList.toggle("active", isRepeat);
+        document.getElementById("btn-wave").classList.toggle("active", showWave);
+        document.getElementById("waveform-canvas").classList.toggle("show", showWave);
+      }
+
+      function stopSynth() {
+        if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+      }
+
+      function playSynthChord(step) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const chords = [
+          [220, 261.63, 329.63, 392.0],
+          [174.61, 220, 261.63, 329.63],
+          [196.0, 246.94, 293.66, 392.0],
+          [164.81, 196.0, 246.94, 329.63]
+        ];
+        const chord = chords[step % chords.length];
+        const now = audioCtx.currentTime;
+        chord.forEach((freq) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(audioEl.muted ? 0.0001 : 0.045, now + 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 2.0);
+        });
+      }
+
+      function playTrack(idx) {
+        if (idx !== undefined) currentIdx = (idx + tracks.length) % tracks.length;
+        const t = tracks[currentIdx];
+        stopSynth();
+        audioEl.pause();
+        isPlaying = true;
+        if (t.source === "demo") {
+          playSynthChord(Math.floor(synthPos / 2));
+          synthTimer = setInterval(() => {
+            synthPos += 0.5;
+            if (synthPos % 2 === 0) playSynthChord(Math.floor(synthPos / 2));
+            if (synthPos >= t.duration) {
+              synthPos = 0;
+              if (!isRepeat) nextTrack();
+            }
+            document.getElementById("music-cur").textContent = fmtSec(synthPos);
+            document.getElementById("music-dur").textContent = fmtSec(t.duration);
+            document.getElementById("music-seek").value = (synthPos / t.duration) * 100;
+          }, 500);
+        } else {
+          audioEl.src = t.url;
+          audioEl.play().catch(() => toast("Ketuk Play lagi untuk memutar audio"));
+        }
+        updateMusicUI();
+        drawWave();
+      }
+
+      function togglePlay() {
+        const t = tracks[currentIdx];
+        if (isPlaying) {
+          isPlaying = false;
+          stopSynth();
+          audioEl.pause();
+          updateMusicUI();
+        } else {
+          playTrack(currentIdx);
+        }
+      }
+
+      function nextTrack() {
+        if (tracks.length <= 1) return playTrack(0);
+        const next = isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIdx + 1) % tracks.length;
+        synthPos = 0;
+        playTrack(next);
+      }
+
+      function prevTrack() {
+        synthPos = 0;
+        playTrack((currentIdx - 1 + tracks.length) % tracks.length);
+      }
+
+      function drawWave() {
+        if (!showWave) return;
+        const canvas = document.getElementById("waveform-canvas");
+        const ctx = canvas.getContext("2d");
+        const w = (canvas.width = canvas.offsetWidth || 260);
+        const h = (canvas.height = 30);
+        ctx.clearRect(0, 0, w, h);
+        const bars = 32;
+        for (let i = 0; i < bars; i++) {
+          const amp = isPlaying ? (Math.sin(Date.now() * 0.008 + i * 0.55) * 0.5 + 0.5) : 0.15;
+          const bh = Math.max(3, amp * (h - 6));
+          ctx.fillStyle = "rgba(0, 120, 212, 0.78)";
+          ctx.fillRect(i * (w / bars) + 1, (h - bh) / 2, Math.max(2, w / bars - 3), bh);
+        }
+        if (isPlaying && showWave) waveRaf = requestAnimationFrame(drawWave);
+      }
+
+      audioEl.addEventListener("timeupdate", () => {
+        if (tracks[currentIdx]?.source === "demo") return;
+        const dur = audioEl.duration || 0;
+        document.getElementById("music-cur").textContent = fmtSec(audioEl.currentTime);
+        document.getElementById("music-dur").textContent = fmtSec(dur);
+        document.getElementById("music-seek").value = dur ? (audioEl.currentTime / dur) * 100 : 0;
+      });
+      audioEl.addEventListener("ended", () => (isRepeat ? playTrack(currentIdx) : nextTrack()));
+
+      /* ========== WINDOW MANAGER (DRAG / MAXIMIZE / MINIMIZE / CLOSE) ========== */
+      function createWindow(id, title, bodyHtml, onMount) {
+        if (openWindows.has(id)) {
+          const existing = openWindows.get(id);
+          existing.style.display = "flex";
+          existing.style.zIndex = ++zCounter;
+          return existing;
+        }
+        const win = document.createElement("div");
+        win.className = "app-window glass";
+        win.style.zIndex = ++zCounter;
+        win.dataset.winId = id;
+        win.innerHTML = `
+          <div class="win-titlebar">
+            <span>${title}</span>
+            <div class="win-actions">
+              <button class="win-act min" title="Minimize">─</button>
+              <button class="win-act max" title="Maximize">□</button>
+              <button class="win-act close" title="Tutup">✕</button>
+            </div>
+          </div>
+          <div class="win-body">${bodyHtml}</div>
+        `;
+        win.querySelector(".close").addEventListener("click", () => {
+          if (id === "camera") stopCamera();
+          win.remove();
+          openWindows.delete(id);
+        });
+        win.querySelector(".min").addEventListener("click", () => {
+          win.style.display = "none";
+        });
+        win.querySelector(".max").addEventListener("click", () => {
+          win.classList.toggle("maximized");
+        });
+        win.addEventListener("mousedown", () => { win.style.zIndex = ++zCounter; });
+
+        // Dragging support
+        const bar = win.querySelector(".win-titlebar");
+        let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        bar.addEventListener("pointerdown", (e) => {
+          if (e.target.closest(".win-act") || win.classList.contains("maximized")) return;
+          dragging = true;
+          const r = win.getBoundingClientRect();
+          win.style.transform = "none";
+          win.style.left = r.left + "px";
+          win.style.top = r.top + "px";
+          sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+          bar.setPointerCapture?.(e.pointerId);
+        });
+        bar.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          win.style.left = Math.max(0, Math.min(window.innerWidth - 100, ox + (e.clientX - sx))) + "px";
+          win.style.top = Math.max(0, Math.min(window.innerHeight - 60, oy + (e.clientY - sy))) + "px";
+        });
+        bar.addEventListener("pointerup", () => { dragging = false; });
+
+        document.getElementById("windows-layer").appendChild(win);
+        openWindows.set(id, win);
+        if (typeof onMount === "function") onMount(win.querySelector(".win-body"), win);
+        return win;
+      }
+
+      /* ========== SETTINGS WINDOW ========== */
+      function openSettingsWindow(initialTab = "tampilan") {
+        createWindow("settings", "⚙ Pengaturan — Win FD Mobile", `
+          <div class="tabs" id="set-tabs">
+            <button class="tab-btn ${initialTab === "tampilan" ? "active" : ""}" data-tab="tampilan">Tampilan</button>
+            <button class="tab-btn ${initialTab === "waktu" ? "active" : ""}" data-tab="waktu">Waktu</button>
+            <button class="tab-btn ${initialTab === "hyperos" ? "active" : ""}" data-tab="hyperos">HyperOS &amp; Gestur</button>
+            <button class="tab-btn ${initialTab === "about" ? "active" : ""}" data-tab="about">Tentang &amp; Lisensi</button>
+          </div>
+          <div id="set-content"></div>
+        `, (body) => {
+          const content = body.querySelector("#set-content");
+          function renderTab(tab) {
+            body.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+            if (tab === "tampilan") {
+              content.innerHTML = `
+                <div class="field">
+                  <label><span>Transparansi Kaca</span><span>${Math.round(state.glassOpacity * 100)}%</span></label>
+                  <input type="range" id="s-opacity" min="0.25" max="0.95" step="0.02" value="${state.glassOpacity}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label><span>Efek Blur Kaca</span><span>${state.glassBlur}px</span></label>
+                  <input type="range" id="s-blur" min="0" max="40" step="1" value="${state.glassBlur}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label>Ukuran Tile Home</label>
+                  <select id="s-tsize" class="select">
+                    <option value="kecil" ${state.tileSize === "kecil" ? "selected" : ""}>Kecil</option>
+                    <option value="sedang" ${state.tileSize === "sedang" ? "selected" : ""}>Sedang</option>
+                    <option value="besar" ${state.tileSize === "besar" ? "selected" : ""}>Besar</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Kolom Grid Home</label>
+                  <select id="s-cols" class="select">
+                    ${[3,4,5,6].map((n) => `<option value="${n}" ${state.homeCols == n ? "selected" : ""}>${n} Kolom</option>`).join("")}
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Tema Pemutar Musik (di Start Menu)</label>
+                  <select id="s-mskin" class="select">
+                    <option value="light" ${state.musicSkin === "light" ? "selected" : ""}>Light Frost</option>
+                    <option value="ocean" ${state.musicSkin === "ocean" ? "selected" : ""}>Ocean Blue</option>
+                    <option value="velvet" ${state.musicSkin === "velvet" ? "selected" : ""}>Dark Velvet</option>
+                    <option value="minimal" ${state.musicSkin === "minimal" ? "selected" : ""}>Minimal</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Wallpaper Preset</label>
+                  <select id="s-wp" class="select">
+                    ${Object.entries(WALLPAPERS).map(([k, v]) => `<option value="${k}" ${state.wallpaperPreset === k && !state.customWallpaper ? "selected" : ""}>${v.name}</option>`).join("")}
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button class="btn" id="s-wp-upload">🖼 Upload Galeri (Pro)</button>
+                  <button class="btn" id="s-desktop-toggle">🖥 ${state.desktopMode ? "Matikan" : "Aktifkan"} Desktop Mode</button>
+                  <button class="btn" id="s-full-toggle">⛶ Fullscreen</button>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;">
+                  <input type="checkbox" id="s-pill" ${state.showGesturePill ? "checked" : ""} /> Tampilkan Gesture Pill bawah
+                </label>
+              `;
+              content.querySelector("#s-opacity").oninput = (e) => { state.glassOpacity = +e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-blur").oninput = (e) => { state.glassBlur = +e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-tsize").onchange = (e) => { state.tileSize = e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-cols").onchange = (e) => { state.homeCols = +e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-mskin").onchange = (e) => { state.musicSkin = e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-wp").onchange = (e) => { state.customWallpaper = ""; state.wallpaperPreset = e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-wp-upload").onclick = () => { if (requirePro("Wallpaper Kustom")) document.getElementById("global-wp-input").click(); };
+              content.querySelector("#s-desktop-toggle").onclick = () => { toggleDesktopMode(); renderTab("tampilan"); };
+              content.querySelector("#s-full-toggle").onclick = () => toggleFullscreen();
+              content.querySelector("#s-pill").onchange = (e) => { state.showGesturePill = e.target.checked; applyAppearance(); saveState(); };
+            } else if (tab === "waktu") {
+              const t = state.time;
+              content.innerHTML = `
+                <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                  <label style="font-size:12px;font-weight:700;"><input type="checkbox" id="t-24h" ${t.is24h ? "checked" : ""} /> Format 24 Jam</label>
+                  <label style="font-size:12px;font-weight:700;"><input type="checkbox" id="t-sec" ${t.showSeconds ? "checked" : ""} /> Tampilkan Detik</label>
+                </div>
+                <div class="field">
+                  <label>Bahasa Tanggal</label>
+                  <select id="t-loc" class="select">
+                    <option value="id" ${t.locale === "id" ? "selected" : ""}>Indonesia</option>
+                    <option value="en" ${t.locale === "en" ? "selected" : ""}>English</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Nama Lokasi / Kota</label>
+                  <input class="input" id="t-city" value="${t.location}" />
+                </div>
+                <div class="field">
+                  <label>Label Cuaca</label>
+                  <input class="input" id="t-weather" value="${t.weather}" />
+                </div>
+                <div class="field">
+                  <label>Atur Waktu &amp; Tanggal Manual</label>
+                  <input class="input" type="datetime-local" id="t-manual" />
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin-bottom:10px;">
+                  <input type="checkbox" id="t-freeze" ${t.manualFrozen ? "checked" : ""} /> Bekukan jam pada waktu manual
+                </label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn btn-primary" id="t-apply-manual">Terapkan Manual</button>
+                  <button class="btn" id="t-reset">Reset ke Waktu Asli</button>
+                </div>
+              `;
+              content.querySelector("#t-24h").onchange = (e) => { t.is24h = e.target.checked; saveState(); updateClocks(); };
+              content.querySelector("#t-sec").onchange = (e) => { t.showSeconds = e.target.checked; saveState(); updateClocks(); };
+              content.querySelector("#t-loc").onchange = (e) => { t.locale = e.target.value; saveState(); updateClocks(); };
+              content.querySelector("#t-city").oninput = (e) => { t.location = e.target.value; saveState(); updateClocks(); };
+              content.querySelector("#t-weather").oninput = (e) => { t.weather = e.target.value; saveState(); updateClocks(); };
+              content.querySelector("#t-freeze").onchange = (e) => { t.manualFrozen = e.target.checked; saveState(); updateClocks(); };
+              content.querySelector("#t-apply-manual").onclick = () => {
+                const v = content.querySelector("#t-manual").value;
+                if (!v) return toast("Pilih tanggal & jam terlebih dahulu");
+                const ts = new Date(v).getTime();
+                t.manualEnabled = true;
+                t.manualTimestamp = ts;
+                t.manualOffsetMs = ts - Date.now();
+                saveState();
+                updateClocks();
+                toast("Waktu manual diterapkan!");
+              };
+              content.querySelector("#t-reset").onclick = () => {
+                t.manualEnabled = false;
+                t.manualFrozen = false;
+                t.manualTimestamp = null;
+                t.manualOffsetMs = 0;
+                saveState();
+                updateClocks();
+                toast("Kembali ke waktu asli perangkat");
+              };
+            } else if (tab === "hyperos") {
+              const adbCmd = "adb shell settings put global policy_control immersive.full=*";
+              content.innerHTML = `
+                <p style="font-size:12px;line-height:1.5;margin-top:0;">
+                  Pada <strong>Poco F7 / HyperOS</strong>, gunakan Immersive Fullscreen dan jadikan <strong>Win FD Mobile</strong> sebagai Launcher Utama agar navigasi gestur internal berjalan mulus.
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                  <button class="btn btn-primary" id="h-default">Set Launcher Default</button>
+                  <button class="btn" id="h-immersive">Aktifkan Full Screen</button>
+                </div>
+                <div class="field">
+                  <label>Perintah ADB Immersive (Sembunyikan Bar Bawah)</label>
+                  <div class="code-box" id="adb-text">${adbCmd}</div>
+                  <button class="btn" id="h-copy" style="margin-top:6px;">Salin Perintah ADB</button>
+                </div>
+              `;
+              content.querySelector("#h-default").onclick = () => {
+                try {
+                  if (window.AndroidBridge?.openDefaultLauncherSettings) {
+                    window.AndroidBridge.openDefaultLauncherSettings();
+                    return;
+                  }
+                } catch (e) {}
+                toast("Tersedia saat berjalan di APK Android");
+              };
+              content.querySelector("#h-immersive").onclick = () => toggleFullscreen();
+              content.querySelector("#h-copy").onclick = () => {
+                navigator.clipboard?.writeText(adbCmd).catch(() => {});
+                toast("Perintah ADB disalin!");
+              };
+            } else {
+              content.innerHTML = `
+                <div style="text-align:center;padding:8px 0;">
+                  <div style="font-size:20px;font-weight:700;">Win FD Mobile</div>
+                  <div style="font-size:12px;opacity:.8;margin-top:2px;">Windows 11 Bloom Style Android Launcher</div>
+                  <div style="font-size:13px;font-weight:700;color:#0078d4;margin-top:6px;">by : ahmad fd</div>
+                  <div style="margin-top:12px;">
+                    <span class="dot ${state.license.pro ? "dot-pro" : "dot-trial"}"></span>
+                    <strong> Status: ${state.license.pro ? "PRO AKTIF" : "MODE TRIAL (1 Lagu)"}</strong>
+                  </div>
+                  <div style="font-size:11px;margin-top:6px;opacity:.8;">Device ID: ${getDeviceId()}</div>
+                  <button class="btn btn-primary" id="a-open-lic" style="margin-top:12px;">Kelola Serial Number</button>
+                </div>
+              `;
+              content.querySelector("#a-open-lic").onclick = () => openLicenseWindow();
+            }
+          }
+          body.querySelectorAll(".tab-btn").forEach((b) => b.onclick = () => renderTab(b.dataset.tab));
+          renderTab(initialTab);
+        });
+      }
+
+      /* ========== LICENSE / SERIAL NUMBER WINDOW ========== */
+      function openLicenseWindow() {
+        const devId = getDeviceId();
+        createWindow("license", "🔑 Aktivasi Lisensi — 1 Perangkat", `
+          <div class="field">
+            <label>Device ID Perangkat Ini</label>
+            <div style="display:flex;gap:6px;">
+              <input class="input" value="${devId}" readonly />
+              <button class="btn" id="lic-copy">Salin</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Serial Number (Format: WINFD-XXXX-XXXX)</label>
+            <input class="input" id="lic-serial" placeholder="WINFD-2026-PRO1" value="${state.license.serial || ""}" />
+          </div>
+          <div class="field">
+            <label>URL Google Apps Script Validasi (Opsional)</label>
+            <input class="input" id="lic-url" placeholder="https://script.google.com/macros/s/.../exec" value="${state.license.scriptUrl || ""}" />
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="lic-activate">Aktivasi Sekarang</button>
+            <button class="btn" id="lic-trial">Lanjut Mode Trial (1 Lagu)</button>
+          </div>
+          <p style="font-size:11px;opacity:.75;margin-top:10px;">Kunci uji coba lokal: <strong>WINFD-2026-PRO1</strong></p>
+        `, (body, win) => {
+          body.querySelector("#lic-copy").onclick = () => {
+            navigator.clipboard?.writeText(devId).catch(() => {});
+            toast("Device ID disalin");
+          };
+          body.querySelector("#lic-trial").onclick = () => {
+            win.remove(); openWindows.delete("license");
+            toast("Mode Trial aktif (1 lagu demo)");
+          };
+          body.querySelector("#lic-activate").onclick = async () => {
+            const serial = body.querySelector("#lic-serial").value.trim().toUpperCase();
+            const url = body.querySelector("#lic-url").value.trim();
+            if (!serial) return toast("Masukkan serial number");
+            if (serial === "WINFD-2026-PRO1") {
+              state.license = { pro: true, serial, scriptUrl: url };
+              saveState(); applyAppearance();
+              toast("Aktivasi PRO Berhasil!");
+              win.remove(); openWindows.delete("license");
+              return;
+            }
+            if (url) {
+              try {
+                toast("Memverifikasi ke server...");
+                const res = await fetch(`${url}?action=verify&serial=${encodeURIComponent(serial)}&deviceId=${encodeURIComponent(devId)}`);
+                const data = await res.json();
+                if (data.valid || data.status === "ok" || data.success) {
+                  state.license = { pro: true, serial, scriptUrl: url };
+                  saveState(); applyAppearance();
+                  toast("Lisensi PRO Aktif!");
+                  win.remove(); openWindows.delete("license");
+                } else {
+                  toast(data.message || "Serial number tidak valid");
+                }
+              } catch (e) {
+                toast("Gagal menghubungi server validasi");
+              }
+            } else {
+              toast("Serial tidak cocok (uji lokal: WINFD-2026-PRO1)");
+            }
+          };
+        });
+      }
+
+      /* ========== MUSIC LIBRARY WINDOW (MULTI-SOURCE LEGAL) ========== */
+      function openMusicLibraryWindow() {
+        createWindow("musiclib", "🎵 Pustaka Musik — Win FD", `
+          <div class="tabs">
+            <button class="tab-btn active" data-t="local">Lokal / Demo</button>
+            <button class="tab-btn" data-t="audius">Audius API</button>
+            <button class="tab-btn" data-t="drive">Drive / Jamendo</button>
+            <button class="tab-btn" data-t="playlist">Playlist</button>
+          </div>
+          <div id="ml-content"></div>
+        `, (body) => {
+          const content = body.querySelector("#ml-content");
+          function render(tab) {
+            body.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.t === tab));
+            if (tab === "local") {
+              content.innerHTML = `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button class="btn btn-primary" id="ml-pick">+ Tambah MP3 Lokal</button>
+                  <button class="btn" id="ml-ytm">YT Music</button>
+                  <button class="btn" id="ml-sp">Spotify</button>
+                </div>
+                <div id="ml-list"></div>
+              `;
+              content.querySelector("#ml-pick").onclick = () => document.getElementById("global-audio-input").click();
+              content.querySelector("#ml-ytm").onclick = () => launchExternalApp("com.google.android.apps.youtube.music", "https://music.youtube.com", "YT Music");
+              content.querySelector("#ml-sp").onclick = () => launchExternalApp("com.spotify.music", "https://open.spotify.com", "Spotify");
+              const list = content.querySelector("#ml-list");
+              tracks.forEach((tr, i) => {
+                const row = document.createElement("div");
+                row.className = "recent-item";
+                row.innerHTML = `<span>${i === currentIdx && isPlaying ? "🔊" : "🎵"}</span><div style="flex:1;min-width:0;"><strong>${tr.title}</strong><div style="font-size:11px;opacity:.75;">${tr.artist}</div></div>`;
+                row.onclick = () => { playTrack(i); render("local"); };
+                list.appendChild(row);
+              });
+            } else if (tab === "audius") {
+              content.innerHTML = `
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <input class="input" id="au-q" placeholder="Cari musik legal indie (Audius)..." />
+                  <button class="btn btn-primary" id="au-go">Cari</button>
+                </div>
+                <div id="au-res" style="font-size:12px;">Masukkan kata kunci lalu tekan Cari.</div>
+              `;
+              content.querySelector("#au-go").onclick = async () => {
+                const q = content.querySelector("#au-q").value.trim() || "lofi";
+                const resEl = content.querySelector("#au-res");
+                resEl.textContent = "Mencari di Audius API...";
+                try {
+                  const r = await fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&app_name=WinFDMobile`);
+                  const j = await r.json();
+                  const items = (j.data || []).slice(0, 8);
+                  if (!items.length) { resEl.textContent = "Tidak ditemukan."; return; }
+                  resEl.innerHTML = "";
+                  items.forEach((it) => {
+                    const d = document.createElement("div");
+                    d.className = "recent-item";
+                    d.innerHTML = `<span>🎧</span><div style="flex:1;"><strong>${it.title}</strong><div style="font-size:11px;opacity:.75;">${it.user?.name || "Indie Artist"}</div></div>`;
+                    d.onclick = () => {
+                      tracks.push({
+                        id: "au-" + it.id,
+                        title: it.title,
+                        artist: (it.user?.name || "Audius") + " • Audius Legal",
+                        source: "audius",
+                        url: `https://discoveryprovider.audius.co/v1/tracks/${it.id}/stream?app_name=WinFDMobile`
+                      });
+                      playTrack(tracks.length - 1);
+                      toast("Memutar dari Audius");
+                    };
+                    resEl.appendChild(d);
+                  });
+                } catch (e) {
+                  resEl.textContent = "Gagal memuat (offline atau CORS). Gunakan Audio Lokal atau Demo.";
+                }
+              };
+            } else if (tab === "drive") {
+              content.innerHTML = `
+                <div class="field">
+                  <label>Google Drive Apps Script URL (JSON Katalog Legal)</label>
+                  <input class="input" id="dr-url" value="${state.driveScriptUrl || ""}" placeholder="https://script.google.com/macros/s/.../exec" />
+                </div>
+                <button class="btn btn-primary" id="dr-load">Muat dari Drive (Pro)</button>
+                <p style="font-size:11px;opacity:.75;margin-top:8px;">Format JSON yang diharapkan: array objek <code>[{title, artist, url}]</code>.</p>
+              `;
+              content.querySelector("#dr-load").onclick = async () => {
+                if (!requirePro("Sinkronisasi Google Drive")) return;
+                const url = content.querySelector("#dr-url").value.trim();
+                state.driveScriptUrl = url; saveState();
+                if (!url) return toast("Masukkan URL Apps Script");
+                try {
+                  const r = await fetch(url);
+                  const arr = await r.json();
+                  if (Array.isArray(arr)) {
+                    arr.forEach((x) => tracks.push({ id: "dr-" + Math.random(), title: x.title || "Track", artist: x.artist || "My Drive", source: "drive", url: x.url }));
+                    toast(`${arr.length} lagu dimuat dari Drive!`);
+                  }
+                } catch (e) { toast("Gagal memuat JSON Drive"); }
+              };
+            } else {
+              content.innerHTML = `
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <input class="input" id="pl-name" placeholder="Nama playlist baru..." />
+                  <button class="btn btn-primary" id="pl-add">Buat</button>
+                </div>
+                <div id="pl-list"></div>
+              `;
+              const list = content.querySelector("#pl-list");
+              state.playlists.forEach((p, idx) => {
+                const row = document.createElement("div");
+                row.className = "recent-item";
+                row.innerHTML = `<span>📑</span><span style="flex:1;">${p.name} (${p.tracks.length})</span><button class="btn" style="padding:3px 8px;">Hapus</button>`;
+                row.querySelector("button").onclick = (e) => {
+                  e.stopPropagation();
+                  if (!requirePro("Kelola Playlist")) return;
+                  state.playlists.splice(idx, 1); saveState(); render("playlist");
+                };
+                list.appendChild(row);
+              });
+              content.querySelector("#pl-add").onclick = () => {
+                if (!requirePro("Buat Playlist")) return;
+                const n = content.querySelector("#pl-name").value.trim();
+                if (!n) return;
+                state.playlists.push({ name: n, tracks: [] }); saveState(); render("playlist");
+              };
+            }
+          }
+          body.querySelectorAll(".tab-btn").forEach((b) => b.onclick = () => render(b.dataset.t));
+          render("local");
+        });
+      }
+
+      /* ========== MINI APPS: SOCIAL, CAMERA, CALC, NOTES, EXPLORER, CALENDAR, GALLERY, PHONE, TASKVIEW ========== */
+      function openSocialHubWindow() {
+        createWindow("social", "🌐 Social Hub — Win FD", `
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+            ${SOCIAL_APPS.map((s) => `
+              <button class="btn" data-pkg="${s.pkg}" data-url="${s.url}" data-name="${s.name}" style="padding:14px;justify-content:flex-start;">
+                <span style="font-size:20px;">${s.emoji}</span>
+                <span>${s.name}</span>
+              </button>
+            `).join("")}
+          </div>
+        `, (body) => {
+          body.querySelectorAll("button").forEach((b) => {
+            b.onclick = () => launchExternalApp(b.dataset.pkg, b.dataset.url, b.dataset.name);
+          });
+        });
+      }
+
+      function stopCamera() {
+        if (activeCamStream) {
+          activeCamStream.getTracks().forEach((t) => t.stop());
+          activeCamStream = null;
+        }
+      }
+      function openCameraWindow() {
+        createWindow("camera", "📷 Camera", `
+          <video id="cam-video" autoplay playsinline style="width:100%;border-radius:14px;background:#0f172a;aspect-ratio:4/3;object-fit:cover;"></video>
+          <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
+            <button class="btn" id="cam-flip">🔄 Putar</button>
+            <button class="btn btn-primary" id="cam-snap">📸 Jepret</button>
+            <button class="btn" id="cam-native">Kamera HP</button>
+          </div>
+        `, (body) => {
+          const video = body.querySelector("#cam-video");
+          async function start() {
+            stopCamera();
+            try {
+              activeCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: false });
+              video.srcObject = activeCamStream;
+            } catch (e) {
+              toast("Izin kamera ditolak / gunakan Kamera HP");
+            }
+          }
+          start();
+          body.querySelector("#cam-flip").onclick = () => { camFacing = camFacing === "user" ? "environment" : "user"; start(); };
+          body.querySelector("#cam-snap").onclick = () => {
+            if (!activeCamStream) return toast("Kamera belum aktif");
+            const c = document.createElement("canvas");
+            c.width = video.videoWidth || 640;
+            c.height = video.videoHeight || 480;
+            c.getContext("2d").drawImage(video, 0, 0);
+            const url = c.toDataURL("image/png");
+            state.photos.unshift({ id: Date.now(), url, date: new Date().toLocaleString() });
+            saveState();
+            toast("Foto disimpan ke Gallery!");
+          };
+          body.querySelector("#cam-native").onclick = () => launchExternalApp("com.android.camera", "", "Kamera Android");
+        });
+      }
+
+      function openCalcWindow() {
+        createWindow("calc", "🧮 Calculator", `
+          <input class="input" id="calc-disp" readonly value="0" style="text-align:right;font-size:22px;font-weight:700;" />
+          <div class="calc-grid">
+            ${["C","⌫","/","*","7","8","9","-","4","5","6","+","1","2","3","=","0","."].map((k) => `<button class="calc-btn" data-k="${k}">${k}</button>`).join("")}
+          </div>
+        `, (body) => {
+          const disp = body.querySelector("#calc-disp");
+          body.querySelectorAll(".calc-btn").forEach((b) => {
+            b.onclick = () => {
+              const k = b.dataset.k;
+              if (k === "C") disp.value = "0";
+              else if (k === "⌫") disp.value = disp.value.length > 1 ? disp.value.slice(0, -1) : "0";
+              else if (k === "=") {
+                try {
+                  if (/^[0-9+\-*/.() ]+$/.test(disp.value)) disp.value = String(Function(`return (${disp.value})`)());
+                } catch { disp.value = "Error"; }
+              } else disp.value = disp.value === "0" ? k : disp.value + k;
+            };
+          });
+        });
+      }
+
+      function openNotesWindow() {
+        createWindow("notes", "📝 Notes / OneNote", `
+          <button class="btn btn-primary" id="n-new" style="margin-bottom:8px;">+ Catatan Baru</button>
+          <div id="n-list"></div>
+        `, (body) => {
+          function render() {
+            const list = body.querySelector("#n-list");
+            list.innerHTML = "";
+            state.notes.forEach((n, i) => {
+              const box = document.createElement("div");
+              box.style.cssText = "padding:8px;border-radius:12px;background:rgba(255,255,255,0.5);margin-bottom:8px;";
+              box.innerHTML = `
+                <input class="input" value="${n.title}" style="font-weight:700;margin-bottom:4px;" />
+                <textarea class="textarea" rows="3">${n.content}</textarea>
+                <div style="text-align:right;margin-top:4px;"><button class="btn btn-danger" style="padding:4px 8px;font-size:11px;">Hapus</button></div>
+              `;
+              box.querySelector("input").oninput = (e) => { n.title = e.target.value; saveState(); };
+              box.querySelector("textarea").oninput = (e) => { n.content = e.target.value; saveState(); };
+              box.querySelector("button").onclick = () => { state.notes.splice(i, 1); saveState(); render(); };
+              list.appendChild(box);
+            });
+          }
+          body.querySelector("#n-new").onclick = () => { state.notes.unshift({ id: Date.now(), title: "Catatan Baru", content: "" }); saveState(); render(); };
+          render();
+        });
+      }
+
+      function openExplorerWindow() {
+        createWindow("explorer", "📁 File Explorer", `
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+            <button class="btn" id="ex-music">🎵 Musik (${tracks.length})</button>
+            <button class="btn" id="ex-notes">📝 Catatan (${state.notes.length})</button>
+            <button class="btn" id="ex-photos">🖼 Galeri (${state.photos.length})</button>
+            <button class="btn btn-primary" id="ex-pick">📂 Pilih File Audio</button>
+          </div>
+        `, (body) => {
+          body.querySelector("#ex-music").onclick = () => openMusicLibraryWindow();
+          body.querySelector("#ex-notes").onclick = () => openNotesWindow();
+          body.querySelector("#ex-photos").onclick = () => openGalleryWindow();
+          body.querySelector("#ex-pick").onclick = () => document.getElementById("global-audio-input").click();
+        });
+      }
+
+      function openGalleryWindow() {
+        createWindow("gallery", "🖼 Gallery / Photos", `
+          <button class="btn btn-primary" id="g-add" style="margin-bottom:8px;">+ Upload Wallpaper</button>
+          <div id="g-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div>
+        `, (body) => {
+          body.querySelector("#g-add").onclick = () => { if (requirePro("Upload Wallpaper")) document.getElementById("global-wp-input").click(); };
+          const grid = body.querySelector("#g-grid");
+          if (!state.photos.length) {
+            grid.innerHTML = `<div style="grid-column:1/-1;opacity:.75;">Belum ada foto. Jepret dari aplikasi Camera!</div>`;
+            return;
+          }
+          state.photos.forEach((p, idx) => {
+            const card = document.createElement("div");
+            card.innerHTML = `<img src="${p.url}" style="width:100%;border-radius:10px;" /><div style="display:flex;gap:4px;margin-top:4px;"><button class="btn" style="flex:1;padding:4px;font-size:10px;">Set WP</button><button class="btn btn-danger" style="padding:4px 8px;font-size:10px;">✕</button></div>`;
+            card.querySelectorAll("button")[0].onclick = () => { state.customWallpaper = p.url; saveState(); applyAppearance(); toast("Wallpaper diperbarui!"); };
+            card.querySelectorAll("button")[1].onclick = () => { state.photos.splice(idx, 1); saveState(); openGalleryWindow(); };
+            grid.appendChild(card);
+          });
+        });
+      }
+
+      function openCalendarWindow() {
+        const d = getCurrentDisplayDate();
+        const year = d.getFullYear(), month = d.getMonth();
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        createWindow("calendar", "📅 Calendar & Agenda", `
+          <div style="text-align:center;font-weight:700;margin-bottom:6px;">${d.toLocaleDateString(state.time.locale === "en" ? "en-US" : "id-ID", { month: "long", year: "numeric" })}</div>
+          <div class="cal-grid" style="font-size:11px;font-weight:700;opacity:.7;">
+            <span>M</span><span>S</span><span>S</span><span>R</span><span>K</span><span>J</span><span>S</span>
+          </div>
+          <div class="cal-grid" id="cal-days"></div>
+        `, (body) => {
+          const grid = body.querySelector("#cal-days");
+          for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement("span"));
+          for (let day = 1; day <= daysInMonth; day++) {
+            const key = `${year}-${month + 1}-${day}`;
+            const cell = document.createElement("span");
+            cell.className = "cal-cell" + (day === d.getDate() ? " today" : "") + (state.events[key] ? " has-event" : "");
+            cell.textContent = day;
+            cell.onclick = () => {
+              const ev = prompt(`Agenda untuk ${key}:`, state.events[key] || "");
+              if (ev === null) return;
+              if (ev.trim()) state.events[key] = ev.trim(); else delete state.events[key];
+              saveState(); cell.classList.toggle("has-event", !!state.events[key]);
+            };
+            grid.appendChild(cell);
+          }
+        });
+      }
+
+      function openPhoneWindow() {
+        createWindow("phone", "📞 Phone Dialer", `
+          <input class="input" id="ph-num" placeholder="Masukkan nomor..." style="font-size:20px;text-align:center;margin-bottom:10px;" />
+          <div class="calc-grid" style="grid-template-columns:repeat(3,1fr);">
+            ${["1","2","3","4","5","6","7","8","9","*","0","#"].map((k) => `<button class="calc-btn" data-k="${k}">${k}</button>`).join("")}
+          </div>
+          <button class="btn btn-primary" id="ph-call" style="width:100%;margin-top:10px;">Panggil</button>
+        `, (body) => {
+          const inp = body.querySelector("#ph-num");
+          body.querySelectorAll(".calc-btn").forEach((b) => b.onclick = () => inp.value += b.dataset.k);
+          body.querySelector("#ph-call").onclick = () => {
+            if (!inp.value.trim()) return;
+            window.location.href = `tel:${inp.value.trim()}`;
+          };
+        });
+      }
+
+      function openTaskViewWindow() {
+        createWindow("taskview", "⧉ Task View — Aplikasi Aktif", `<div id="tv-list"></div>`, (body) => {
+          const list = body.querySelector("#tv-list");
+          if (openWindows.size <= 1) { list.innerHTML = "<p>Tidak ada jendela lain yang terbuka.</p>"; return; }
+          openWindows.forEach((win, id) => {
+            if (id === "taskview") return;
+            const row = document.createElement("div");
+            row.className = "recent-item";
+            row.innerHTML = `<span style="flex:1;">${win.querySelector(".win-titlebar span").textContent}</span><button class="btn btn-danger" style="padding:3px 8px;font-size:11px;">Tutup</button>`;
+            row.onclick = () => { win.style.display = "flex"; win.style.zIndex = ++zCounter; };
+            row.querySelector("button").onclick = (e) => { e.stopPropagation(); win.remove(); openWindows.delete(id); openTaskViewWindow(); };
+            list.appendChild(row);
+          });
+        });
+      }
+
+      /* ========== EVENT WIRING & GESTURES ========== */
+      document.getElementById("tb-start").onclick = () => toggleStartMenu(false);
+      document.getElementById("tb-search").onclick = () => { toggleStartMenu(false); setTimeout(() => document.getElementById("start-search").focus(), 140); };
+      document.getElementById("tb-taskview").onclick = () => openTaskViewWindow();
+      document.getElementById("tb-browser").onclick = () => launchExternalApp("com.android.chrome", "https://www.google.com", "Browser");
+      document.getElementById("tb-explorer").onclick = () => openExplorerWindow();
+      document.getElementById("tb-music").onclick = () => toggleStartMenu(true);
+      document.getElementById("tb-youtube").onclick = () => launchExternalApp("com.google.android.youtube", "https://m.youtube.com", "YouTube");
+      document.getElementById("tb-social").onclick = () => openSocialHubWindow();
+      document.getElementById("tb-notes").onclick = () => openNotesWindow();
+      document.getElementById("tb-settings").onclick = () => openSettingsWindow("tampilan");
+
+      document.getElementById("home-clock-widget").onclick = () => openSettingsWindow("waktu");
+      document.getElementById("home-profile-pill").onclick = () => openLicenseWindow();
+      document.getElementById("start-profile-btn").onclick = () => openLicenseWindow();
+      document.getElementById("desktop-mode-btn").onclick = () => toggleDesktopMode();
+      document.getElementById("start-settings-btn").onclick = () => { closeStartMenu(); openSettingsWindow("tampilan"); };
+      document.getElementById("start-lock-btn").onclick = () => { closeStartMenu(); document.getElementById("lock-screen").classList.add("open"); };
+      document.getElementById("start-time-pill").onclick = () => { closeStartMenu(); openSettingsWindow("waktu"); };
+      document.getElementById("start-search").oninput = (e) => renderStartLists(e.target.value);
+      document.getElementById("btn-unlock").onclick = () => document.getElementById("lock-screen").classList.remove("open");
+      document.getElementById("gesture-pill").onclick = () => toggleStartMenu(false);
+
+      document.getElementById("tray-fullscreen").onclick = () => toggleFullscreen();
+      document.getElementById("desktop-tray").onclick = () => document.getElementById("quick-center").classList.toggle("open");
+      document.getElementById("qc-close").onclick = () => document.getElementById("quick-center").classList.remove("open");
+      document.getElementById("qc-desktop").onclick = () => { toggleDesktopMode(); document.getElementById("quick-center").classList.remove("open"); };
+      document.getElementById("qc-fullscreen").onclick = () => toggleFullscreen();
+      document.getElementById("qc-settings").onclick = () => { document.getElementById("quick-center").classList.remove("open"); openSettingsWindow("tampilan"); };
+      document.getElementById("qc-notif").onclick = () => {
+        try { if (window.AndroidBridge?.openNotificationShade) return window.AndroidBridge.openNotificationShade(); } catch (e) {}
+        toast("Panel notifikasi native (APK)");
+      };
+      document.getElementById("qc-wifi").onclick = () => toast("Buka Wi-Fi melalui pengaturan HP");
+      document.getElementById("qc-bt").onclick = () => toast("Buka Bluetooth melalui pengaturan HP");
+      document.getElementById("qc-bright").oninput = (e) => {
+        state.brightness = +e.target.value;
+        document.getElementById("qc-bright-val").textContent = state.brightness + "%";
+        applyAppearance(); saveState();
+      };
+
+      /* Music Controls */
+      document.getElementById("btn-play").onclick = togglePlay;
+      document.getElementById("btn-next").onclick = nextTrack;
+      document.getElementById("btn-prev").onclick = prevTrack;
+      document.getElementById("btn-shuffle").onclick = () => { isShuffle = !isShuffle; updateMusicUI(); };
+      document.getElementById("btn-repeat").onclick = () => { isRepeat = !isRepeat; updateMusicUI(); };
+      document.getElementById("btn-wave").onclick = () => { showWave = !showWave; updateMusicUI(); if (showWave) drawWave(); };
+      document.getElementById("btn-mute").onclick = (e) => {
+        audioEl.muted = !audioEl.muted;
+        e.currentTarget.textContent = audioEl.muted ? "🔇" : "🔊";
+      };
+      document.getElementById("btn-music-lib").onclick = () => openMusicLibraryWindow();
+      document.getElementById("music-seek").oninput = (e) => {
+        const pct = +e.target.value / 100;
+        if (tracks[currentIdx]?.source === "demo") synthPos = pct * tracks[currentIdx].duration;
+        else if (audioEl.duration) audioEl.currentTime = pct * audioEl.duration;
+      };
+
+      /* File Pickers */
+      document.getElementById("global-audio-input").onchange = (e) => {
+        const files = Array.from(e.target.files || []);
+        files.forEach((f) => {
+          tracks.push({
+            id: "loc-" + Date.now() + Math.random(),
+            title: f.name.replace(/\.[^.]+$/, ""),
+            artist: "Audio Lokal",
+            source: "local",
+            url: URL.createObjectURL(f)
+          });
+        });
+        if (files.length) {
+          toast(`${files.length} lagu ditambahkan!`);
+          playTrack(tracks.length - files.length);
+        }
+      };
+
+      document.getElementById("global-wp-input").onchange = (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          state.customWallpaper = r.result;
+          saveState();
+          applyAppearance();
+          toast("Wallpaper kustom diterapkan!");
+        };
+        r.readAsDataURL(f);
+      };
+
+      /* Touch Gestures (Poco F7 / HyperOS friendly) */
+      let gStartX = 0, gStartY = 0, lastTap = 0;
+      const homeEl = document.getElementById("home-screen");
+      homeEl.addEventListener("touchstart", (e) => {
+        gStartX = e.touches[0].clientX;
+        gStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      homeEl.addEventListener("touchend", (e) => {
+        const dx = e.changedTouches[0].clientX - gStartX;
+        const dy = e.changedTouches[0].clientY - gStartY;
+        const w = window.innerWidth;
+        if (gStartY < 60 && dy > 70) {
+          document.getElementById("quick-center").classList.add("open");
+        } else if (dy < -70) {
+          toggleStartMenu(false);
+        } else if ((gStartX < 36 && dx > 70) || (gStartX > w - 36 && dx < -70)) {
+          window.WinFD.onBackPressed();
+        }
+      }, { passive: true });
+
+      homeEl.addEventListener("click", (e) => {
+        if (e.target.closest(".home-tile") || e.target.closest(".clock-widget")) return;
+        const now = Date.now();
+        if (now - lastTap < 300) {
+          document.getElementById("lock-screen").classList.add("open");
+        }
+        lastTap = now;
+        closeStartMenu();
+      });
+
+      /* Voice Search */
+      document.getElementById("btn-voice-search").onclick = () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return toast("Pencarian suara tidak didukung di perangkat ini");
+        const rec = new SR();
+        rec.lang = "id-ID";
+        rec.onresult = (e) => {
+          const txt = e.results[0][0].transcript;
+          document.getElementById("start-search").value = txt;
+          renderStartLists(txt);
+        };
+        rec.start();
+        toast("Mendengarkan...");
+      };
+
+      /* ========== NATIVE KOTLIN BRIDGE API ========== */
+      window.WinFD = {
+        setDesktopMode: (b) => toggleDesktopMode(!!b),
+        onHdmiChanged: (isConnected) => toggleDesktopMode(!!isConnected),
+        onBackPressed: () => {
+          if (document.getElementById("lock-screen").classList.contains("open")) {
+            document.getElementById("lock-screen").classList.remove("open");
+            return true;
+          }
+          if (document.getElementById("quick-center").classList.contains("open")) {
+            document.getElementById("quick-center").classList.remove("open");
+            return true;
+          }
+          if (openWindows.size > 0) {
+            const lastKey = Array.from(openWindows.keys()).pop();
+            if (lastKey === "camera") stopCamera();
+            openWindows.get(lastKey).remove();
+            openWindows.delete(lastKey);
+            return true;
+          }
+          if (document.getElementById("start-menu").classList.contains("open")) {
+            closeStartMenu();
+            return true;
+          }
+          return false;
+        },
+        onHomePressed: () => {
+          document.getElementById("quick-center").classList.remove("open");
+          closeStartMenu();
+          openWindows.forEach((w) => (w.style.display = "none"));
+        },
+        onAppsLoaded: (jsonOrArr) => {
+          try {
+            androidApps = typeof jsonOrArr === "string" ? JSON.parse(jsonOrArr) : (jsonOrArr || []);
+            renderStartLists(document.getElementById("start-search").value);
+          } catch (e) {}
+        },
+        onBatteryUpdate: (level, isCharging) => {
+          batteryLevel = Math.round(level);
+          batteryCharging = !!isCharging;
+          updateClocks();
+        },
+        setImmersive: (b) => {
+          toast(b ? "Immersive aktif" : "Immersive nonaktif");
+        }
+      };
+
+      /* ========== INIT ========== */
+      applyAppearance();
+      renderHomeGrid();
+      renderStartLists();
+      updateMusicUI();
+      updateClocks();
+      setInterval(updateClocks, 1000);
+      if (navigator.getBattery) {
+        navigator.getBattery().then((bat) => {
+          batteryLevel = Math.round(bat.level * 100);
+          batteryCharging = bat.charging;
+          updateClocks();
+        }).catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
