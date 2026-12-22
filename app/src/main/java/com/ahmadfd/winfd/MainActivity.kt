@@ -2,8 +2,10 @@ package com.ahmadfd.winfd
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -41,6 +43,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : AppCompatActivity() {
 
@@ -49,6 +52,8 @@ class MainActivity : AppCompatActivity() {
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var pendingPermissionRequest: PermissionRequest? = null
     private var fullscreenEnabled = true
+    private var pageLoaded = false
+    private val iconCache = ConcurrentHashMap<String, String>()
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -72,9 +77,15 @@ class MainActivity : AppCompatActivity() {
         }
 
     private val displayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) = notifyExternalDisplay()
-        override fun onDisplayRemoved(displayId: Int) = notifyExternalDisplay()
-        override fun onDisplayChanged(displayId: Int) = notifyExternalDisplay()
+        override fun onDisplayAdded(displayId: Int) = pushExternalDisplay()
+        override fun onDisplayRemoved(displayId: Int) = pushExternalDisplay()
+        override fun onDisplayChanged(displayId: Int) = pushExternalDisplay()
+    }
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent != null) pushBatteryFromIntent(intent)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -98,14 +109,19 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            setSupportZoom(false)
         }
 
-        webView.addJavascriptInterface(WinFDBridge(), "WinFD")
+        // WAJIB bernama "AndroidBridge" agar cocok dengan index.html dan tidak menimpa window.WinFD
+        webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                notifyExternalDisplay()
+                pageLoaded = true
+                pushInstalledApps()
+                pushExternalDisplay()
+                pushBatterySnapshot()
             }
 
             override fun shouldOverrideUrlLoading(
@@ -185,15 +201,31 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        ContextCompat.registerReceiver(
+            this,
+            batteryReceiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
         webView.loadUrl("file:///android_asset/index.html")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                }
+                evalJs("if(window.WinFD && window.WinFD.onBackPressed){window.WinFD.onBackPressed();}")
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            evalJs("if(window.WinFD && window.WinFD.onHomePressed){window.WinFD.onHomePressed();}")
+        }
+        if (fullscreenEnabled) {
+            hideSystemBars()
+        }
     }
 
     override fun onResume() {
@@ -201,7 +233,11 @@ class MainActivity : AppCompatActivity() {
         if (fullscreenEnabled) {
             hideSystemBars()
         }
-        notifyExternalDisplay()
+        if (pageLoaded) {
+            pushInstalledApps()
+            pushExternalDisplay()
+            pushBatterySnapshot()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -212,11 +248,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(batteryReceiver)
+        } catch (_: Exception) { }
         if (::displayManager.isInitialized) {
             displayManager.unregisterDisplayListener(displayListener)
         }
         webView.destroy()
         super.onDestroy()
+    }
+
+    private fun evalJs(script: String) {
+        if (!pageLoaded || isFinishing || isDestroyed) return
+        webView.post {
+            if (!isFinishing && !isDestroyed) {
+                webView.evaluateJavascript(script, null)
+            }
+        }
     }
 
     private fun hideSystemBars() {
@@ -248,26 +296,51 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getExternalDisplayJson(): JSONObject {
-        val extDisplay = displayManager.displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
-        return JSONObject().apply {
-            put("connected", extDisplay != null)
-            put("name", extDisplay?.name ?: "")
-            put("displayId", extDisplay?.displayId ?: -1)
+    private fun queryInstalledAppsJson(): String {
+        return try {
+            val intent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val apps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.queryIntentActivities(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(intent, 0)
+            }
+            val seen = mutableSetOf<String>()
+            val list = mutableListOf<JSONObject>()
+            for (info in apps) {
+                val pkg = info.activityInfo?.packageName ?: continue
+                if (pkg == packageName || !seen.add(pkg)) continue
+                val label = info.loadLabel(packageManager)?.toString()?.trim().orEmpty().ifEmpty { pkg }
+                list.add(JSONObject().apply {
+                    put("name", label)
+                    put("label", label)
+                    put("packageName", pkg)
+                    put("pkg", pkg)
+                })
+            }
+            list.sortBy { it.optString("name").lowercase() }
+            val arr = JSONArray()
+            list.forEach { arr.put(it) }
+            arr.toString()
+        } catch (_: Exception) {
+            "[]"
         }
     }
 
-    private fun notifyExternalDisplay() {
-        val info = getExternalDisplayJson().toString()
-        webView.post {
-            webView.evaluateJavascript(
-                "if(window.onWinFDDisplayChange){window.onWinFDDisplayChange($info);}window.dispatchEvent(new CustomEvent('winfd-display-change',{detail:$info}));",
-                null
-            )
-        }
+    private fun pushInstalledApps() {
+        Thread {
+            val json = queryInstalledAppsJson()
+            val quoted = JSONObject.quote(json)
+            evalJs("if(window.WinFD && window.WinFD.onAppsLoaded){window.WinFD.onAppsLoaded($quoted);}")
+        }.start()
     }
 
-    private fun drawableToBase64(drawable: Drawable, sizePx: Int = 96): String {
+    private fun drawableToBase64(drawable: Drawable, sizePx: Int = 128): String {
         val bitmap = if (drawable is BitmapDrawable && drawable.bitmap != null &&
             drawable.bitmap.width == sizePx && drawable.bitmap.height == sizePx
         ) {
@@ -284,49 +357,85 @@ class MainActivity : AppCompatActivity() {
         return "data:image/png;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
     }
 
-    inner class WinFDBridge {
+    private fun pushExternalDisplay() {
+        val connected = displayManager.displays.any { it.displayId != Display.DEFAULT_DISPLAY }
+        evalJs("if(window.WinFD && window.WinFD.onHdmiChanged){window.WinFD.onHdmiChanged($connected);}")
+    }
+
+    private fun pushBatterySnapshot() {
+        val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (intent != null) pushBatteryFromIntent(intent)
+    }
+
+    private fun pushBatteryFromIntent(intent: Intent) {
+        val rawLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (rawLevel < 0 || scale <= 0) return
+        val level = (rawLevel * 100) / scale
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        evalJs("if(window.WinFD && window.WinFD.onBatteryUpdate){window.WinFD.onBatteryUpdate($level,$isCharging);}")
+    }
+
+    inner class AndroidBridge {
 
         @JavascriptInterface
-        fun getInstalledApps(): String {
-            return try {
-                val intent = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                }
-                val apps = packageManager.queryIntentActivities(intent, 0)
-                val list = mutableListOf<JSONObject>()
-                for (info in apps) {
-                    val pkg = info.activityInfo.packageName
-                    if (pkg == packageName) continue
-                    val label = info.loadLabel(packageManager).toString()
-                    list.add(JSONObject().apply {
-                        put("name", label)
-                        put("label", label)
-                        put("package", pkg)
-                        put("packageName", pkg)
-                    })
-                }
-                list.sortBy { it.optString("label").lowercase() }
-                val arr = JSONArray()
-                list.forEach { arr.put(it) }
-                arr.toString()
-            } catch (_: Exception) {
-                "[]"
-            }
+        @SuppressLint("HardwareIds")
+        fun getDeviceId(): String {
+            return Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: ""
         }
 
         @JavascriptInterface
-        fun getAppIcon(targetPackage: String): String {
+        fun getDeviceInfo(): String {
+            return JSONObject().apply {
+                put("deviceId", getDeviceId())
+                put("manufacturer", Build.MANUFACTURER)
+                put("brand", Build.BRAND)
+                put("model", Build.MODEL)
+                put("sdkInt", Build.VERSION.SDK_INT)
+                put("release", Build.VERSION.RELEASE)
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun getInstalledApps(): String {
+            return queryInstalledAppsJson()
+        }
+
+        @JavascriptInterface
+        fun getAppIcon(pkg: String): String {
+            if (pkg.isBlank()) return ""
+            iconCache[pkg]?.let { return it }
             return try {
-                val drawable = packageManager.getApplicationIcon(targetPackage)
-                drawableToBase64(drawable, 96)
+                val drawable = packageManager.getApplicationIcon(pkg)
+                val b64 = drawableToBase64(drawable, 128)
+                iconCache[pkg] = b64
+                b64
             } catch (_: Exception) {
                 ""
             }
         }
 
         @JavascriptInterface
-        fun launchApp(targetPackage: String): Boolean {
-            val intent = packageManager.getLaunchIntentForPackage(targetPackage) ?: return false
+        fun openApp(pkg: String): Boolean {
+            if (pkg.isBlank()) return false
+            val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+            if (launchIntent != null) {
+                return safeStartActivity(launchIntent)
+            }
+            return when (pkg) {
+                "com.android.camera" -> openCamera()
+                else -> false
+            }
+        }
+
+        @JavascriptInterface
+        fun openAppInfo(pkg: String): Boolean {
+            if (pkg.isBlank()) return false
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", pkg, null)
+            }
             return safeStartActivity(intent)
         }
 
@@ -337,11 +446,6 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 false
             }
-        }
-
-        @JavascriptInterface
-        fun openIntent(action: String): Boolean {
-            return safeStartActivity(Intent(action))
         }
 
         @JavascriptInterface
@@ -368,13 +472,21 @@ class MainActivity : AppCompatActivity() {
         fun openSettings(): Boolean = safeStartActivity(Intent(Settings.ACTION_SETTINGS))
 
         @JavascriptInterface
-        fun openHomeSettings(): Boolean = safeStartActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        fun openDefaultLauncherSettings(): Boolean {
+            return safeStartActivity(Intent(Settings.ACTION_HOME_SETTINGS)) ||
+                safeStartActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) ||
+                safeStartActivity(Intent(Settings.ACTION_SETTINGS))
+        }
 
         @JavascriptInterface
-        fun setDefaultLauncher(): Boolean = openHomeSettings()
-
-        @JavascriptInterface
-        fun openWifiSettings(): Boolean = safeStartActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+        fun openWifiSettings(): Boolean {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                safeStartActivity(Intent(Settings.Panel.ACTION_WIFI)) ||
+                    safeStartActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            } else {
+                safeStartActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            }
+        }
 
         @JavascriptInterface
         fun openBluetoothSettings(): Boolean =
@@ -388,21 +500,27 @@ class MainActivity : AppCompatActivity() {
             safeStartActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
 
         @JavascriptInterface
-        @SuppressLint("HardwareIds")
-        fun getDeviceId(): String {
-            return Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: ""
+        fun setImmersiveMode(enabled: Boolean) {
+            fullscreenEnabled = enabled
+            runOnUiThread {
+                if (enabled) hideSystemBars() else showSystemBars()
+                evalJs("if(window.WinFD && window.WinFD.setImmersive){window.WinFD.setImmersive($enabled);}")
+            }
         }
 
+        @SuppressLint("WrongConstant")
         @JavascriptInterface
-        fun getDeviceInfo(): String {
-            return JSONObject().apply {
-                put("deviceId", getDeviceId())
-                put("manufacturer", Build.MANUFACTURER)
-                put("brand", Build.BRAND)
-                put("model", Build.MODEL)
-                put("sdkInt", Build.VERSION.SDK_INT)
-                put("release", Build.VERSION.RELEASE)
-            }.toString()
+        fun openNotificationShade() {
+            runOnUiThread {
+                try {
+                    val statusBarService = getSystemService("statusbar") ?: return@runOnUiThread
+                    val statusBarManager = Class.forName("android.app.StatusBarManager")
+                    val expand = statusBarManager.getMethod("expandNotificationsPanel")
+                    expand.invoke(statusBarService)
+                } catch (_: Exception) {
+                    showSystemBars()
+                }
+            }
         }
 
         @JavascriptInterface
@@ -416,27 +534,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun isCharging(): Boolean {
+            val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?: return false
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            return status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+        }
+
+        @JavascriptInterface
         fun isExternalDisplayConnected(): Boolean {
             return displayManager.displays.any { it.displayId != Display.DEFAULT_DISPLAY }
         }
 
         @JavascriptInterface
-        fun getExternalDisplayInfo(): String = getExternalDisplayJson().toString()
-
-        @JavascriptInterface
-        fun setFullscreen(enabled: Boolean) {
-            fullscreenEnabled = enabled
-            runOnUiThread {
-                if (enabled) hideSystemBars() else showSystemBars()
-            }
-        }
-
-        @JavascriptInterface
-        fun isFullscreen(): Boolean = fullscreenEnabled
-
-        @JavascriptInterface
         fun vibrate(durationMs: Long) {
-            val safeMs = durationMs.coerceIn(10L, 1000L)
+            val safeMs = durationMs.coerceIn(10L, 400L)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -463,15 +576,6 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             }
-        }
-
-        @JavascriptInterface
-        fun shareText(text: String, title: String) {
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
-            }
-            safeStartActivity(Intent.createChooser(shareIntent, title.ifBlank { "Bagikan" }))
         }
     }
 }
