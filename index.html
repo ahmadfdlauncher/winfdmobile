@@ -1,0 +1,3422 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Win FD Mobile — Windows 12 Live Bento Launcher</title>
+  <style>
+    :root {
+      --glass-opacity: 0.72;
+      --glass-blur: 24px;
+      --font-family: Tahoma, Arial, system-ui, -apple-system, sans-serif;
+      --accent: #0078d4;
+      --accent-glow: rgba(0, 120, 212, 0.34);
+      --accent-soft: rgba(0, 120, 212, 0.14);
+      --text-main: #0f172a;
+      --text-sub: #334155;
+      --grid-cols: 4;
+      --tile-unit: 98px;
+      --tile-gap: 12px;
+      --tile-radius: 24px;
+      --grid-valign: flex-start;
+      --taskbar-h: 58px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --dim-level: 0;
+    }
+
+    body.dark-skin {
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --accent-soft: rgba(56, 189, 248, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+      font-family: inherit;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-family);
+      color: var(--text-main);
+      background: #9bc5ec;
+    }
+
+    /* WALLPAPER */
+    #wallpaper {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: background-image 0.35s ease;
+    }
+
+    #brightness-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(0, 0, 0, var(--dim-level));
+      pointer-events: none;
+      transition: background 0.15s ease;
+    }
+
+    /* WINDOWS 12 FROSTED GLASS */
+    .glass {
+      background: rgba(255, 255, 255, var(--glass-opacity));
+      backdrop-filter: blur(var(--glass-blur)) saturate(175%);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(175%);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      box-shadow:
+        0 14px 36px rgba(15, 23, 42, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    body.dark-skin .glass {
+      background: rgba(15, 23, 42, var(--glass-opacity));
+      border-color: rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 16px 40px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+    }
+
+    /* MAIN SHELL */
+    #launcher-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding-top: max(10px, var(--safe-top));
+    }
+
+    /* EDIT LAYOUT FLOATING BAR */
+    #edit-toolbar {
+      position: fixed;
+      top: max(12px, var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 52;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      max-width: 96vw;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #edit-toolbar::-webkit-scrollbar { display: none; }
+    body.edit-mode #edit-toolbar {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* HOME SCREEN — PROPORTIONAL WINDOWS 12 BENTO GRID (NO MUSIC PLAYER HERE) */
+    #home-screen {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: var(--grid-valign);
+      padding: 14px 14px calc(var(--taskbar-h) + 34px + var(--safe-bottom));
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+      transition: padding 0.2s ease;
+    }
+    #home-screen::-webkit-scrollbar { display: none; }
+    body.edit-mode #home-screen {
+      padding-top: 66px;
+    }
+
+    #home-grid {
+      width: 100%;
+      max-width: 560px;
+      display: grid;
+      grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+      grid-auto-rows: minmax(var(--tile-unit), auto);
+      grid-auto-flow: dense;
+      gap: var(--tile-gap);
+      align-content: start;
+    }
+
+    body.desktop-mode #home-screen {
+      padding: 22px 28px calc(var(--taskbar-h) + 22px);
+    }
+    body.desktop-mode #home-grid {
+      max-width: 1220px;
+    }
+
+    /* WINDOWS 12 LIVE TILE BASE */
+    .live-tile {
+      position: relative;
+      border-radius: var(--tile-radius);
+      overflow: hidden;
+      cursor: pointer;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: var(--tile-unit);
+      transition:
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.22s ease,
+        border-color 0.22s ease;
+      background: rgba(255, 255, 255, calc(var(--glass-opacity) * 0.92));
+      backdrop-filter: blur(var(--glass-blur)) saturate(175%);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(175%);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow:
+        0 10px 26px rgba(15, 23, 42, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      isolation: isolate;
+    }
+    body.dark-skin .live-tile {
+      background: rgba(15, 23, 42, calc(var(--glass-opacity) * 0.92));
+      border-color: rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 12px 28px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .live-tile:active { transform: scale(0.96); }
+
+    /* TILE SPAN SIZES (PROPORTIONAL BENTO) */
+    .tile-1x1 { grid-column: span 1; grid-row: span 1; }
+    .tile-2x1 { grid-column: span 2; grid-row: span 1; }
+    .tile-2x2 {
+      grid-column: span 2;
+      grid-row: span 2;
+      min-height: calc(var(--tile-unit) * 2 + var(--tile-gap));
+    }
+    .tile-4x1 { grid-column: span 4; grid-row: span 1; }
+
+    /* LIVE SHEEN SWEEP (ACTIVE/SUBTLE) */
+    .live-tile::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0) 26%,
+        rgba(255, 255, 255, 0.36) 48%,
+        rgba(255, 255, 255, 0) 70%
+      );
+      transform: translateX(-130%);
+      opacity: 0;
+    }
+    body.dark-skin .live-tile::before {
+      background: linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0) 28%,
+        rgba(255, 255, 255, 0.13) 48%,
+        rgba(255, 255, 255, 0) 68%
+      );
+    }
+    body.live-hidup .live-tile::before {
+      opacity: 1;
+      animation: tileSheen 8.5s ease-in-out infinite;
+      animation-delay: var(--sheen-delay, 0s);
+    }
+    body.live-halus .live-tile::before {
+      opacity: 0.45;
+      animation: tileSheen 13s ease-in-out infinite;
+      animation-delay: var(--sheen-delay, 0s);
+    }
+
+    @keyframes tileSheen {
+      0%, 62% { transform: translateX(-130%); }
+      84%, 100% { transform: translateX(130%); }
+    }
+
+    /* DUAL SLIDING LIVE FACES */
+    .tile-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .live-face {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+    .live-face.face-a { transform: translateY(0%); opacity: 1; }
+    .live-face.face-b { transform: translateY(108%); opacity: 0; }
+    .live-tile.flipped .live-face.face-a { transform: translateY(-108%); opacity: 0; }
+    .live-tile.flipped .live-face.face-b { transform: translateY(0%); opacity: 1; }
+
+    /* TILE COLOR TINTS (SOFT WINDOWS 12 PASTEL GLASS) */
+    .tint-blue {
+      background: linear-gradient(145deg, rgba(224, 242, 254, 0.88), rgba(186, 230, 253, 0.72));
+    }
+    .tint-indigo {
+      background: linear-gradient(145deg, rgba(224, 231, 255, 0.88), rgba(199, 210, 254, 0.72));
+    }
+    .tint-green {
+      background: linear-gradient(145deg, rgba(220, 252, 231, 0.88), rgba(187, 247, 208, 0.72));
+    }
+    .tint-amber {
+      background: linear-gradient(145deg, rgba(254, 243, 199, 0.88), rgba(253, 230, 138, 0.7));
+    }
+    .tint-purple {
+      background: linear-gradient(145deg, rgba(243, 232, 255, 0.88), rgba(233, 213, 255, 0.72));
+    }
+    .tint-rose {
+      background: linear-gradient(145deg, rgba(255, 228, 230, 0.88), rgba(254, 205, 211, 0.72));
+    }
+    body.dark-skin .tint-blue {
+      background: linear-gradient(145deg, rgba(14, 116, 144, 0.56), rgba(30, 58, 138, 0.56));
+    }
+    body.dark-skin .tint-indigo {
+      background: linear-gradient(145deg, rgba(55, 48, 163, 0.58), rgba(30, 41, 59, 0.62));
+    }
+    body.dark-skin .tint-green {
+      background: linear-gradient(145deg, rgba(21, 128, 61, 0.52), rgba(15, 23, 42, 0.65));
+    }
+    body.dark-skin .tint-amber {
+      background: linear-gradient(145deg, rgba(180, 83, 9, 0.52), rgba(30, 41, 59, 0.65));
+    }
+    body.dark-skin .tint-purple {
+      background: linear-gradient(145deg, rgba(107, 33, 168, 0.54), rgba(15, 23, 42, 0.65));
+    }
+    body.dark-skin .tint-rose {
+      background: linear-gradient(145deg, rgba(159, 18, 57, 0.54), rgba(30, 41, 59, 0.65));
+    }
+
+    /* SPECIAL TILE: CLOCK HERO */
+    .clock-digits {
+      font-size: clamp(32px, 10.5vw, 46px);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -1.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+    .tile-1x1 .clock-digits { font-size: 24px; letter-spacing: -0.5px; }
+    .clock-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-top: 4px;
+    }
+    .clock-pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(0.9); opacity: 0.7; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+
+    /* SPECIAL TILE: CALENDAR */
+    .cal-big-day {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+    /* SPECIAL TILE: BATTERY BAR */
+    .bat-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    body.dark-skin .bat-track { background: rgba(255, 255, 255, 0.18); }
+    .bat-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      transition: width 0.5s ease;
+    }
+    .bat-fill.charging {
+      background: linear-gradient(90deg, #f59e0b, #10b981, #38bdf8);
+      background-size: 200% 100%;
+      animation: chargeFlow 2s linear infinite;
+    }
+    @keyframes chargeFlow {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    /* SPECIAL TILE: SOCIAL MOSAIC */
+    .social-mosaic {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      width: 100%;
+      align-items: center;
+    }
+    .tile-1x1 .social-mosaic {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .mini-soc {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+    body.dark-skin .mini-soc { background: rgba(30, 41, 59, 0.75); }
+    .mini-soc.spot {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 2px var(--accent), 0 4px 10px var(--accent-glow);
+    }
+
+    /* SPECIAL TILE: GALLERY SLIDESHOW */
+    .gal-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      transition: opacity 0.8s ease, transform 6s ease-out;
+      z-index: 0;
+    }
+    .live-tile:hover .gal-bg,
+    body.live-hidup .gal-bg { transform: scale(1.06); }
+    .gal-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.08) 65%);
+      pointer-events: none;
+    }
+    .gal-label {
+      color: #fff !important;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+    }
+
+    /* REAL ANDROID APP ICON TILE */
+    .tile-icon-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 6px;
+      text-align: center;
+    }
+    .tile-app-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      object-fit: cover;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+      flex-shrink: 0;
+    }
+    .tile-2x2 .tile-app-img { width: 72px; height: 72px; border-radius: 20px; }
+    .tile-2x1 .tile-app-img { width: 48px; height: 48px; border-radius: 14px; }
+    .tile-app-fallback {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+      color: #fff;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      box-shadow: 0 6px 14px rgba(14, 165, 233, 0.28);
+      flex-shrink: 0;
+    }
+    .tile-2x2 .tile-app-fallback { width: 72px; height: 72px; border-radius: 20px; font-size: 28px; }
+    .tile-2x1 .tile-app-fallback { width: 48px; height: 48px; border-radius: 14px; font-size: 20px; }
+
+    .tile-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text-main);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tile-kicker {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--text-sub);
+      opacity: 0.85;
+    }
+    .tile-wide-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      height: 100%;
+      width: 100%;
+    }
+    .tile-badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot-trial { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+    .dot-pro { background: #10b981; box-shadow: 0 0 6px #10b981; }
+
+    /* DESKTOP ACTIVE HIGHLIGHT */
+    .live-tile.desktop-on {
+      border-color: rgba(14, 165, 233, 0.9);
+      box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.35), 0 12px 28px rgba(14, 165, 233, 0.24);
+    }
+
+    /* EDIT MODE OVERLAYS */
+    body.edit-mode .live-tile {
+      outline: 2px dashed rgba(0, 120, 212, 0.52);
+      outline-offset: -3px;
+      animation: editBreath 1.8s ease-in-out infinite;
+    }
+    body.edit-mode .live-tile.drag-over {
+      outline: 3px solid var(--accent);
+      transform: scale(1.03);
+    }
+    body.edit-mode .live-tile.dragging {
+      opacity: 0.55;
+      transform: scale(0.95);
+    }
+    @keyframes editBreath {
+      0%, 100% { transform: rotate(-0.35deg); }
+      50% { transform: rotate(0.35deg); }
+    }
+    .tile-edit-ui {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px;
+      background: rgba(15, 23, 42, 0.14);
+      pointer-events: none;
+    }
+    body.edit-mode .tile-edit-ui { display: flex; }
+    .edit-top-row, .edit-bot-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .ed-btn {
+      pointer-events: auto;
+      border: none;
+      height: 24px;
+      min-width: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+    .ed-btn.del { background: rgba(239, 68, 68, 0.92); }
+    .ed-btn.sz { background: rgba(0, 120, 212, 0.94); font-size: 10px; }
+
+    /* FLOATING WINDOWS 11/12 TASKBAR */
+    #taskbar-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(10px + var(--safe-bottom));
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      pointer-events: none;
+    }
+    #taskbar {
+      pointer-events: auto;
+      height: var(--taskbar-h);
+      border-radius: 20px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: all 0.25s ease;
+    }
+    #taskbar::-webkit-scrollbar { display: none; }
+
+    body.desktop-mode #taskbar-wrap {
+      bottom: 0;
+      padding: 0;
+      gap: 0;
+    }
+    body.desktop-mode #taskbar {
+      width: 100%;
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+      justify-content: space-between;
+      padding: 6px 16px;
+    }
+    body.desktop-mode #gesture-pill { display: none !important; }
+
+    .tb-center { display: flex; align-items: center; gap: 2px; }
+    .tb-btn {
+      position: relative;
+      width: 39px;
+      height: 39px;
+      min-width: 39px;
+      border: none;
+      background: transparent;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: inherit;
+      font-size: 18px;
+      transition: background 0.16s ease, transform 0.12s ease;
+    }
+    .tb-btn:hover { background: rgba(255, 255, 255, 0.48); }
+    body.dark-skin .tb-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .tb-btn:active { transform: scale(0.88); }
+    .tb-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      width: 14px;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--accent);
+    }
+
+    #desktop-tray {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    body.desktop-mode #desktop-tray { display: flex; }
+
+    #gesture-pill {
+      pointer-events: auto;
+      width: 114px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    /* START MENU (MUSIC PLAYER STRICTLY INSIDE HERE) */
+    #start-menu {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--taskbar-h) + 22px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(18px) scale(0.97);
+      width: min(95vw, 680px);
+      max-height: calc(100vh - var(--taskbar-h) - 52px - var(--safe-top) - var(--safe-bottom));
+      border-radius: 26px;
+      padding: 16px;
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    #start-menu::-webkit-scrollbar { display: none; }
+    #start-menu.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+    body.desktop-mode #start-menu {
+      width: min(92vw, 740px);
+      bottom: calc(var(--taskbar-h) + 12px);
+    }
+
+    .start-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      background: rgba(255, 255, 255, 0.68);
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    body.dark-skin .chip-btn {
+      background: rgba(30, 41, 59, 0.82);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+    }
+    .chip-btn:active { transform: scale(0.94); }
+    .chip-btn.active { background: var(--accent); color: #fff; border-color: transparent; }
+
+    .icon-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.62);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    body.dark-skin .icon-circle {
+      background: rgba(30, 41, 59, 0.82);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+    }
+
+    .start-columns {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 560px) {
+      .start-columns { grid-template-columns: 215px 1fr; }
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .link-mini {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      max-height: 270px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .recent-list::-webkit-scrollbar { display: none; }
+
+    .app-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: background 0.14s ease;
+    }
+    .app-row:hover { background: rgba(255, 255, 255, 0.56); }
+    body.dark-skin .app-row:hover { background: rgba(255, 255, 255, 0.12); }
+
+    .row-icon-img {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.5);
+    }
+    .row-icon-fallback {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      flex-shrink: 0;
+    }
+    .row-icon-emoji {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      background: rgba(255, 255, 255, 0.62);
+      flex-shrink: 0;
+    }
+    body.dark-skin .row-icon-emoji { background: rgba(30, 41, 59, 0.75); }
+
+    .o365-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .o365-tile {
+      border-radius: 15px;
+      padding: 11px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      transition: transform 0.14s ease;
+    }
+    .o365-tile:active { transform: scale(0.94); }
+
+    /* NATURAL MUSIC PLAYER (INSIDE START MENU ONLY) */
+    #music-card {
+      margin-top: 10px;
+      border-radius: 18px;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      background: rgba(255, 255, 255, 0.68);
+      transition: all 0.25s ease;
+    }
+    #music-card.skin-ocean {
+      background: linear-gradient(135deg, rgba(219, 234, 254, 0.9), rgba(186, 230, 253, 0.84));
+      border-color: rgba(14, 165, 233, 0.38);
+      color: #0f172a;
+    }
+    #music-card.skin-velvet {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.9));
+      color: #f8fafc;
+      border-color: rgba(148, 163, 184, 0.32);
+    }
+    #music-card.skin-minimal {
+      background: rgba(255, 255, 255, 0.38);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+    .music-top { display: flex; align-items: center; gap: 11px; }
+    .album-art {
+      width: 50px;
+      height: 50px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.34);
+    }
+    .album-art.playing { animation: gentlePulse 2.4s infinite ease-in-out; }
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .music-info { flex: 1; min-width: 0; }
+    .music-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .music-artist { font-size: 11px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .seek-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 10px; font-variant-numeric: tabular-nums; }
+    input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+    .music-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 4px; }
+    .m-btn {
+      width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent;
+      color: inherit; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px;
+    }
+    .m-btn:hover { background: rgba(125, 125, 125, 0.16); }
+    .m-btn.primary { width: 38px; height: 38px; background: var(--accent); color: #fff; box-shadow: 0 4px 12px var(--accent-glow); }
+    .m-btn.active { color: var(--accent); background: var(--accent-soft); }
+    #waveform-canvas { width: 100%; height: 28px; margin-top: 6px; border-radius: 8px; display: none; }
+    #waveform-canvas.show { display: block; }
+
+    /* SOCIAL HUB ROW */
+    .social-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+    .social-btn {
+      border-radius: 14px; padding: 8px 4px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.65); background: rgba(255, 255, 255, 0.65);
+      cursor: pointer; font-size: 10px; font-weight: 700; color: var(--text-main);
+      transition: transform 0.13s ease;
+    }
+    body.dark-skin .social-btn {
+      background: rgba(30, 41, 59, 0.8); border-color: rgba(255, 255, 255, 0.14); color: #f8fafc;
+    }
+    .social-btn:active { transform: scale(0.92); }
+
+    /* START SEARCH FOOTER */
+    .start-footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search-box {
+      flex: 1; min-width: 180px; display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78); border: 1px solid rgba(255, 255, 255, 0.85);
+    }
+    body.dark-skin .search-box {
+      background: rgba(30, 41, 59, 0.9); border-color: rgba(255, 255, 255, 0.2);
+    }
+    .search-box input { flex: 1; border: none; background: transparent; outline: none; font-size: 12.5px; color: var(--text-main); }
+
+    /* FLOATING WINDOWS / MODALS */
+    #windows-layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; }
+    .app-window {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(94vw, 540px);
+      max-height: 83vh;
+      border-radius: 24px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: auto;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);
+    }
+    .app-window.maximized {
+      top: 0 !important;
+      left: 0 !important;
+      transform: none !important;
+      width: 100vw !important;
+      height: calc(100vh - var(--taskbar-h) - var(--safe-bottom)) !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+    }
+    .win-titlebar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px; border-bottom: 1px solid rgba(125, 125, 125, 0.2);
+      cursor: move; font-size: 13px; font-weight: 700;
+    }
+    .win-actions { display: flex; align-items: center; gap: 6px; }
+    .win-act {
+      width: 26px; height: 26px; border-radius: 50%; border: none;
+      background: rgba(125, 125, 125, 0.16); color: inherit; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
+    }
+    .win-act.close:hover { background: #ef4444; color: #fff; }
+    .win-body { padding: 14px; overflow-y: auto; flex: 1; font-size: 13px; }
+
+    /* TABS & FORMS */
+    .tabs {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px;
+      margin-bottom: 10px; border-bottom: 1px solid rgba(125, 125, 125, 0.2); scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(125, 125, 125, 0.25);
+      background: rgba(255, 255, 255, 0.48); color: inherit; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    body.dark-skin .tab-btn { background: rgba(30, 41, 59, 0.72); }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: transparent; }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+    .input, .select, .textarea {
+      width: 100%; padding: 9px 11px; border-radius: 12px;
+      border: 1px solid rgba(125, 125, 125, 0.3); background: rgba(255, 255, 255, 0.85);
+      color: #0f172a; font-size: 12.5px; outline: none;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 13px; border-radius: 12px; border: 1px solid rgba(125, 125, 125, 0.24);
+      background: rgba(255, 255, 255, 0.78); color: #0f172a; font-size: 12px; font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; border-color: transparent; }
+    .btn-danger { background: #ef4444; color: #fff; border-color: transparent; }
+    .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 10px; }
+
+    /* QUICK CONTROL CENTER */
+    #quick-center {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      width: min(92vw, 390px);
+      border-radius: 24px;
+      padding: 14px;
+      z-index: 65;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #quick-center.open { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+
+    /* LOCK SCREEN */
+    #lock-screen {
+      position: fixed; inset: 0; z-index: 80; display: none; flex-direction: column;
+      align-items: center; justify-content: space-between; padding: 72px 24px 48px;
+      background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      color: #fff; text-align: center;
+    }
+    #lock-screen.open { display: flex; }
+
+    /* TOAST */
+    #toast {
+      position: fixed; top: calc(16px + var(--safe-top)); left: 50%;
+      transform: translateX(-50%) translateY(-16px); z-index: 9999;
+      padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.92); color: #fff; opacity: 0; pointer-events: none;
+      transition: all 0.2s ease; max-width: 90vw; text-align: center;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* MINI APPS */
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+    .calc-btn {
+      padding: 14px 0; border-radius: 12px; border: 1px solid rgba(125, 125, 125, 0.22);
+      background: rgba(255, 255, 255, 0.78); color: #0f172a; font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-top: 8px; }
+    .cal-cell { padding: 8px 2px; border-radius: 10px; font-size: 12px; cursor: pointer; }
+    .cal-cell.today { background: var(--accent); color: #fff; font-weight: 700; }
+    .cal-cell.has-event { outline: 2px solid #f59e0b; }
+    .code-box {
+      background: #0f172a; color: #38bdf8; padding: 10px; border-radius: 10px;
+      font-family: monospace; font-size: 11px; overflow-x: auto; user-select: text; white-space: pre;
+    }
+    .app-drawer-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      border-radius: 14px; background: rgba(255, 255, 255, 0.54);
+      border: 1px solid rgba(255, 255, 255, 0.6); margin-bottom: 6px;
+    }
+    body.dark-skin .app-drawer-item {
+      background: rgba(30, 41, 59, 0.68); border-color: rgba(255, 255, 255, 0.14);
+    }
+  </style>
+</head>
+<body class="live-hidup">
+  <div id="wallpaper"></div>
+  <div id="brightness-overlay"></div>
+
+  <!-- FLOATING EDIT LAYOUT TOOLBAR -->
+  <div id="edit-toolbar" class="glass">
+    <button class="chip-btn active" id="et-add-app">＋ App HP</button>
+    <button class="chip-btn" id="et-add-builtin">＋ Tile</button>
+    <button class="chip-btn" id="et-reset">↺ Reset</button>
+    <button class="chip-btn" id="et-done">✓ Selesai</button>
+  </div>
+
+  <!-- MAIN SHELL -->
+  <div id="launcher-shell">
+    <!-- CLEAN PROPORTIONAL WINDOWS 12 LIVE BENTO HOME SCREEN (NO MUSIC WIDGET HERE) -->
+    <main id="home-screen">
+      <div id="home-grid" aria-label="Windows 12 Live Tile Grid"></div>
+    </main>
+  </div>
+
+  <!-- START MENU (INTEGRATED MUSIC PLAYER, O365, INSTALLED APPS, SOCIAL HUB) -->
+  <section id="start-menu" class="glass" aria-label="Start Menu">
+    <div class="start-header">
+      <button class="chip-btn" id="start-profile-btn">
+        <span class="tile-badge-dot dot-trial" id="start-license-dot"></span>
+        <span>Win FD Mobile</span>
+        <span id="start-license-text" style="font-size:10px;opacity:.75;">TRIAL</span>
+      </button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="chip-btn" id="start-edit-btn" title="Atur Tata Letak Tile">⊞ Atur Tile</button>
+        <button class="chip-btn" id="desktop-mode-btn">🖥 HDMI</button>
+        <button class="icon-circle" id="start-settings-btn" title="Pengaturan">⚙</button>
+        <button class="icon-circle" id="start-lock-btn" title="Kunci Layar">⏻</button>
+      </div>
+    </div>
+
+    <div class="start-columns">
+      <!-- LEFT: INSTALLED ANDROID APPS + RECENTLY USED -->
+      <div>
+        <div class="section-title">
+          <span>Aplikasi HP &amp; Cepat</span>
+          <button class="link-mini" id="btn-open-drawer">Semua (<span id="apps-badge-count">0</span>) →</button>
+        </div>
+        <div class="recent-list" id="recent-list"></div>
+      </div>
+
+      <!-- RIGHT: O365 & APPS + INTEGRATED NATURAL MUSIC PLAYER -->
+      <div>
+        <div class="section-title"><span>O365 &amp; Productivity</span></div>
+        <div class="o365-grid" id="o365-grid"></div>
+
+        <!-- MUSIC PLAYER STRICTLY INSIDE START MENU -->
+        <div id="music-card">
+          <div class="music-top">
+            <div class="album-art" id="album-art">♫</div>
+            <div class="music-info">
+              <div class="music-title" id="music-title">Midnight Horizon (Win FD Demo)</div>
+              <div class="music-artist" id="music-artist">Built-in Web Audio • Trial Mode</div>
+            </div>
+            <button class="m-btn" id="btn-music-lib" title="Pustaka Musik">☰</button>
+          </div>
+          <canvas id="waveform-canvas"></canvas>
+          <div class="seek-row">
+            <span id="music-cur">0:00</span>
+            <input type="range" id="music-seek" min="0" max="100" value="0" style="flex:1;" />
+            <span id="music-dur">0:32</span>
+          </div>
+          <div class="music-controls">
+            <button class="m-btn" id="btn-shuffle" title="Shuffle">🔀</button>
+            <button class="m-btn" id="btn-prev" title="Sebelumnya">⏮</button>
+            <button class="m-btn primary" id="btn-play" title="Play / Pause">▶</button>
+            <button class="m-btn" id="btn-next" title="Berikutnya">⏭</button>
+            <button class="m-btn" id="btn-repeat" title="Repeat">🔁</button>
+            <button class="m-btn" id="btn-wave" title="Visualizer">〰</button>
+            <button class="m-btn" id="btn-mute" title="Mute">🔊</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOCIAL HUB ROW -->
+    <div>
+      <div class="section-title">
+        <span>Social Hub</span>
+        <span style="font-size:10px;opacity:.75;">Terintegrasi 1 Panel</span>
+      </div>
+      <div class="social-row" id="start-social-row"></div>
+    </div>
+
+    <!-- FOOTER SEARCH + TIME -->
+    <div class="start-footer">
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="start-search" placeholder="Cari aplikasi HP atau fitur Win FD..." />
+        <button class="m-btn" id="btn-voice-search" title="Pencarian Suara" style="width:26px;height:26px;">🎤</button>
+      </div>
+      <button class="chip-btn" id="start-time-pill">12:30</button>
+    </div>
+  </section>
+
+  <!-- FLOATING WINDOWS 11/12 TASKBAR -->
+  <div id="taskbar-wrap">
+    <nav id="taskbar" class="glass" aria-label="Taskbar">
+      <div class="tb-center" id="taskbar-icons">
+        <button class="tb-btn" id="tb-start" title="Start Menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="2" width="9" height="9" rx="2.5" fill="#0078d4"/>
+            <rect x="13" y="2" width="9" height="9" rx="2.5" fill="#2b88d8"/>
+            <rect x="2" y="13" width="9" height="9" rx="2.5" fill="#005a9e"/>
+            <rect x="13" y="13" width="9" height="9" rx="2.5" fill="#4fa6ee"/>
+          </svg>
+        </button>
+        <button class="tb-btn" id="tb-apps" title="Semua Aplikasi HP">⊞</button>
+        <button class="tb-btn" id="tb-search" title="Cari">🔍</button>
+        <button class="tb-btn" id="tb-taskview" title="Task View">⧉</button>
+        <button class="tb-btn" id="tb-explorer" title="File Explorer">📁</button>
+        <button class="tb-btn" id="tb-music" title="Musik (Start Menu)">🎵</button>
+        <button class="tb-btn" id="tb-social" title="Social Hub">💬</button>
+        <button class="tb-btn" id="tb-edit" title="Atur Posisi & Ukuran Tile">✎</button>
+        <button class="tb-btn" id="tb-settings" title="Pengaturan">⚙️</button>
+      </div>
+      <div id="desktop-tray">
+        <span id="tray-hdmi" style="display:none;color:var(--accent);">HDMI</span>
+        <span id="tray-battery">🔋 92%</span>
+        <span id="tray-fullscreen" title="Fullscreen">⛶</span>
+        <span id="tray-clock">12:30</span>
+      </div>
+    </nav>
+    <div id="gesture-pill" title="Usap ke atas untuk Start Menu"></div>
+  </div>
+
+  <!-- QUICK CONTROL CENTER (SWIPE DOWN) -->
+  <section id="quick-center" class="glass">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>Quick Control Center</strong>
+      <button class="win-act close" id="qc-close">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+      <button class="btn" id="qc-desktop">🖥 Desktop</button>
+      <button class="btn" id="qc-fullscreen">⛶ Fullscreen</button>
+      <button class="btn" id="qc-notif">🔔 Notif</button>
+      <button class="btn" id="qc-wifi">📶 Wi-Fi</button>
+      <button class="btn" id="qc-bt">ᛒ Bluetooth</button>
+      <button class="btn" id="qc-sound">🔊 Suara</button>
+      <button class="btn" id="qc-display">☀ Layar</button>
+      <button class="btn" id="qc-edit">✎ Atur Tile</button>
+      <button class="btn" id="qc-settings">⚙ Setelan</button>
+    </div>
+    <div class="field">
+      <label><span>Kecerahan Layar</span><span id="qc-bright-val">100%</span></label>
+      <input type="range" id="qc-bright" min="30" max="100" value="100" style="width:100%;" />
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+      <span id="qc-battery">🔋 Baterai: 92%</span>
+      <span id="qc-time">12:30</span>
+    </div>
+  </section>
+
+  <!-- LOCK SCREEN (DOUBLE TAP EMPTY WALLPAPER) -->
+  <div id="lock-screen">
+    <div>
+      <div id="lock-time" style="font-size:64px;font-weight:700;line-height:1;">12:30</div>
+      <div id="lock-date" style="font-size:18px;margin-top:8px;font-weight:600;">Rabu, 23 Des 2026</div>
+      <div id="lock-weather" style="font-size:14px;margin-top:6px;opacity:.85;">🌤 26°C | Mataram</div>
+    </div>
+    <div>
+      <div style="font-size:13px;opacity:.85;margin-bottom:12px;">Ketuk atau usap ke atas untuk membuka Win FD Mobile</div>
+      <button class="btn btn-primary" id="btn-unlock">Buka Kunci</button>
+    </div>
+  </div>
+
+  <!-- ACTIVE WINDOWS LAYER -->
+  <div id="windows-layer"></div>
+
+  <!-- HIDDEN INPUTS & AUDIO -->
+  <input type="file" id="global-audio-input" accept="audio/*" multiple style="display:none;" />
+  <input type="file" id="global-wp-input" accept="image/*" style="display:none;" />
+  <input type="file" id="global-gal-input" accept="image/*" multiple style="display:none;" />
+  <audio id="audio-el" crossorigin="anonymous"></audio>
+  <div id="toast"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========== HELPERS ========== */
+      function escHtml(s) {
+        return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[c]);
+      }
+
+      function colorFromStr(str) {
+        const palettes = [
+          "linear-gradient(135deg,#0284c7,#38bdf8)",
+          "linear-gradient(135deg,#4f46e5,#818cf8)",
+          "linear-gradient(135deg,#059669,#34d399)",
+          "linear-gradient(135deg,#d97706,#fbbf24)",
+          "linear-gradient(135deg,#7c3aed,#c084fc)",
+          "linear-gradient(135deg,#e11d48,#fb7185)",
+          "linear-gradient(135deg,#0d9488,#2dd4bf)"
+        ];
+        let h = 0;
+        const s = String(str || "A");
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return palettes[h % palettes.length];
+      }
+
+      function vibrateLight() {
+        try { window.AndroidBridge?.vibrate?.(22); } catch (e) {}
+      }
+
+      /* ========== WALLPAPER PRESETS (100% OFFLINE) ========== */
+      const BLOOM_LIGHT_SVG = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 1600'>
+          <defs>
+            <linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'>
+              <stop offset='0%' stop-color='#e4f1fc'/>
+              <stop offset='48%' stop-color='#aed0f3'/>
+              <stop offset='100%' stop-color='#69a7e6'/>
+            </linearGradient>
+            <linearGradient id='p1' x1='0' y1='0' x2='1' y2='1'>
+              <stop offset='0%' stop-color='#3391f5'/>
+              <stop offset='100%' stop-color='#0b4ab5'/>
+            </linearGradient>
+            <linearGradient id='p2' x1='0' y1='1' x2='1' y2='0'>
+              <stop offset='0%' stop-color='#093c90'/>
+              <stop offset='100%' stop-color='#58b4ff'/>
+            </linearGradient>
+            <linearGradient id='p3' x1='0' y1='0' x2='0' y2='1'>
+              <stop offset='0%' stop-color='#7fd0ff'/>
+              <stop offset='100%' stop-color='#1565c0'/>
+            </linearGradient>
+          </defs>
+          <rect width='1200' height='1600' fill='url(#bg)'/>
+          <g opacity='0.94'>
+            <path d='M600,760 C450,470 210,450 160,690 C120,880 350,980 600,820 Z' fill='url(#p1)'/>
+            <path d='M600,760 C750,460 1010,445 1050,680 C1090,890 850,990 600,820 Z' fill='url(#p2)'/>
+            <path d='M600,775 C365,765 215,990 340,1160 C465,1310 625,1090 600,825 Z' fill='url(#p3)'/>
+            <path d='M600,775 C835,765 995,995 860,1165 C730,1315 575,1090 600,825 Z' fill='url(#p1)'/>
+            <path d='M600,740 C485,455 605,315 695,468 C745,560 680,700 600,780 Z' fill='url(#p3)' opacity='0.92'/>
+          </g>
+        </svg>`
+      )}")`;
+
+      const GALLERY_DEMO_SLIDES = [
+        "linear-gradient(135deg, #2563eb 0%, #38bdf8 55%, #a5f3fc 100%)",
+        "linear-gradient(135deg, #7c3aed 0%, #ec4899 58%, #fde68a 100%)",
+        "linear-gradient(135deg, #059669 0%, #06b6d4 60%, #1d4ed8 100%)"
+      ];
+
+      const WALLPAPERS = {
+        bloomLight: { name: "Bloom Light (Win 12)", bg: BLOOM_LIGHT_SVG, dark: false },
+        bloomDark: {
+          name: "Bloom Dark",
+          bg: "radial-gradient(circle at 50% 42%, #2563eb 0%, #0f172a 58%, #020617 100%)",
+          dark: true
+        },
+        auroraTeal: {
+          name: "Aurora Teal",
+          bg: "linear-gradient(150deg, #ccfbf1 0%, #38bdf8 45%, #1e3a8a 100%)",
+          dark: false
+        },
+        sunsetGlass: {
+          name: "Sunset Glass",
+          bg: "linear-gradient(155deg, #fde68a 0%, #fb7185 45%, #4f46e5 100%)",
+          dark: false
+        },
+        midnightDark: {
+          name: "Midnight Dark",
+          bg: "linear-gradient(160deg, #1e293b 0%, #0f172a 50%, #020617 100%)",
+          dark: true
+        }
+      };
+
+      /* ========== DEFAULT PROPORTIONAL WINDOWS 12 BENTO LAYOUT (4 COLS = PERFECT FIT) ========== */
+      const DEFAULT_HOME_TILES = [
+        { id: "t-clock",    type: "builtin", key: "clock",    size: "2x2" },
+        { id: "t-calendar", type: "builtin", key: "calendar", size: "2x1" },
+        { id: "t-system",   type: "builtin", key: "system",   size: "2x1" },
+        { id: "t-social",   type: "builtin", key: "social",   size: "2x1" },
+        { id: "t-gallery",  type: "builtin", key: "gallery",  size: "2x1" },
+        { id: "t-desktop",  type: "builtin", key: "desktop",  size: "2x1" },
+        { id: "t-phone",    type: "builtin", key: "phone",    size: "1x1" },
+        { id: "t-camera",   type: "builtin", key: "camera",   size: "1x1" },
+        { id: "t-whatsapp", type: "builtin", key: "whatsapp", size: "1x1" },
+        { id: "t-notes",    type: "builtin", key: "notes",    size: "1x1" },
+        { id: "t-explorer", type: "builtin", key: "explorer", size: "1x1" },
+        { id: "t-apps",     type: "builtin", key: "apps",     size: "1x1" }
+      ];
+
+      const BUILTIN_CATALOG = {
+        clock:    { name: "Jam & Cuaca",     emoji: "🕒", defaultSize: "2x2" },
+        calendar: { name: "Kalender Live",   emoji: "📅", defaultSize: "2x1" },
+        system:   { name: "Baterai & Sistem",emoji: "🔋", defaultSize: "2x1" },
+        social:   { name: "Social Hub",      emoji: "🌐", defaultSize: "2x1" },
+        gallery:  { name: "Galeri Live",     emoji: "🖼", defaultSize: "2x1" },
+        desktop:  { name: "Desktop / HDMI",  emoji: "🖥", defaultSize: "2x1" },
+        phone:    { name: "Telepon",         emoji: "📞", defaultSize: "1x1" },
+        camera:   { name: "Kamera",          emoji: "📷", defaultSize: "1x1" },
+        whatsapp: { name: "WhatsApp",        emoji: "💬", defaultSize: "1x1" },
+        notes:    { name: "Catatan Live",    emoji: "📝", defaultSize: "1x1" },
+        explorer: { name: "File Explorer",   emoji: "📁", defaultSize: "1x1" },
+        apps:     { name: "Semua App HP",    emoji: "⊞",  defaultSize: "1x1" },
+        calc:     { name: "Kalkulator",      emoji: "🧮", defaultSize: "1x1" },
+        browser:  { name: "Browser",         emoji: "🌍", defaultSize: "1x1" },
+        settings: { name: "Pengaturan",      emoji: "⚙️", defaultSize: "1x1" }
+      };
+
+      const TILE_SIZES_ORDER = ["1x1", "2x1", "2x2", "4x1"];
+
+      const DEFAULT_STATE = {
+        glassOpacity: 0.72,
+        glassBlur: 24,
+        fontFamily: "Tahoma, Arial, system-ui, sans-serif",
+        gridCols: 4,
+        desktopCols: 6,
+        tileUnit: 98,
+        tileGap: 12,
+        tileRadius: 24,
+        gridValign: "flex-start",
+        liveMode: "hidup", // hidup | halus | diam
+        wallpaperPreset: "bloomLight",
+        customWallpaper: "",
+        musicSkin: "light",
+        showGesturePill: true,
+        desktopMode: false,
+        brightness: 100,
+        homeTiles: structuredClone(DEFAULT_HOME_TILES),
+        time: {
+          is24h: true,
+          showSeconds: false,
+          locale: "id",
+          location: "Mataram",
+          weather: "🌤 26°C",
+          manualEnabled: false,
+          manualFrozen: false,
+          manualTimestamp: null,
+          manualOffsetMs: 0
+        },
+        license: { pro: false, serial: "", scriptUrl: "" },
+        driveScriptUrl: "",
+        playlists: [{ name: "Favorit Saya", tracks: [] }],
+        notes: [{ id: "n1", title: "Selamat Datang", content: "Win FD Mobile aktif!\nDeveloper: by : ahmad fd" }],
+        events: {},
+        photos: []
+      };
+
+      let state = loadState();
+      let androidApps = [];
+      const iconCache = new Map();
+      let batteryLevel = 92;
+      let batteryCharging = false;
+      let openWindows = new Map();
+      let zCounter = 60;
+      let activeCamStream = null;
+      let camFacing = "environment";
+      let editMode = false;
+      let flipStep = 0;
+      let slideStep = 0;
+      let socialSpot = 0;
+      let dragSrcId = null;
+
+      /* ========== PERSISTENCE (WITH MIGRATION FROM V2) ========== */
+      function loadState() {
+        try {
+          const rawV3 = localStorage.getItem("winfd_state_v3");
+          if (rawV3) {
+            const p = JSON.parse(rawV3);
+            return {
+              ...structuredClone(DEFAULT_STATE),
+              ...p,
+              homeTiles: Array.isArray(p.homeTiles) && p.homeTiles.length ? p.homeTiles : structuredClone(DEFAULT_HOME_TILES),
+              time: { ...DEFAULT_STATE.time, ...(p.time || {}) },
+              license: { ...DEFAULT_STATE.license, ...(p.license || {}) }
+            };
+          }
+          const rawV2 = localStorage.getItem("winfd_state_v2");
+          if (rawV2) {
+            const p = JSON.parse(rawV2);
+            return {
+              ...structuredClone(DEFAULT_STATE),
+              glassOpacity: p.glassOpacity ?? DEFAULT_STATE.glassOpacity,
+              glassBlur: p.glassBlur ?? DEFAULT_STATE.glassBlur,
+              wallpaperPreset: p.wallpaperPreset || DEFAULT_STATE.wallpaperPreset,
+              customWallpaper: p.customWallpaper || "",
+              musicSkin: p.musicSkin || "light",
+              notes: p.notes || DEFAULT_STATE.notes,
+              events: p.events || {},
+              photos: p.photos || [],
+              playlists: p.playlists || DEFAULT_STATE.playlists,
+              driveScriptUrl: p.driveScriptUrl || "",
+              time: { ...DEFAULT_STATE.time, ...(p.time || {}) },
+              license: { ...DEFAULT_STATE.license, ...(p.license || {}) },
+              homeTiles: structuredClone(DEFAULT_HOME_TILES)
+            };
+          }
+        } catch (e) {}
+        return structuredClone(DEFAULT_STATE);
+      }
+
+      function saveState() {
+        try { localStorage.setItem("winfd_state_v3", JSON.stringify(state)); } catch (e) {}
+      }
+
+      function getDeviceId() {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.getDeviceId === "function") {
+            const id = window.AndroidBridge.getDeviceId();
+            if (id) return String(id);
+          }
+        } catch (e) {}
+        let id = localStorage.getItem("winfd_device_id");
+        if (!id) {
+          id = "WINFD-" + Math.random().toString(36).substring(2, 6).toUpperCase() + "-" +
+               Date.now().toString(36).slice(-4).toUpperCase();
+          localStorage.setItem("winfd_device_id", id);
+        }
+        return id;
+      }
+
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 2300);
+      }
+
+      function requirePro(featureName) {
+        if (state.license.pro) return true;
+        toast(`Fitur "${featureName}" memerlukan lisensi Pro.`);
+        openLicenseWindow();
+        return false;
+      }
+
+      /* ========== INSTALLED ANDROID APPS + REAL ICONS ========== */
+      function getAppIcon(pkg) {
+        if (!pkg) return "";
+        if (iconCache.has(pkg)) return iconCache.get(pkg);
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.getAppIcon === "function") {
+            const uri = window.AndroidBridge.getAppIcon(pkg);
+            if (uri && uri.startsWith("data:image")) {
+              iconCache.set(pkg, uri);
+              return uri;
+            }
+          }
+        } catch (e) {}
+        iconCache.set(pkg, "");
+        return "";
+      }
+
+      let hydrateToken = 0;
+      function hydrateVisibleAppIcons() {
+        const myToken = ++hydrateToken;
+        const nodes = Array.from(document.querySelectorAll("[data-app-pkg]"));
+        let i = 0;
+        function step() {
+          if (myToken !== hydrateToken) return;
+          const end = Math.min(i + 8, nodes.length);
+          for (; i < end; i++) {
+            const node = nodes[i];
+            if (!node.isConnected) continue;
+            const pkg = node.getAttribute("data-app-pkg");
+            const uri = getAppIcon(pkg);
+            if (!uri) continue;
+            if (node.tagName === "IMG") {
+              if (node.src !== uri) node.src = uri;
+            } else {
+              const img = document.createElement("img");
+              img.src = uri;
+              img.alt = node.getAttribute("data-app-name") || "";
+              img.className = node.getAttribute("data-img-cls") || "row-icon-img";
+              img.setAttribute("data-app-pkg", pkg);
+              node.replaceWith(img);
+            }
+          }
+          if (i < nodes.length) setTimeout(step, 16);
+        }
+        step();
+      }
+
+      function normalizeApps(raw) {
+        const arr = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!Array.isArray(arr)) return [];
+        const seen = new Set();
+        const out = [];
+        arr.forEach((a) => {
+          const pkg = a.packageName || a.pkg || a.package || "";
+          if (!pkg || seen.has(pkg)) return;
+          seen.add(pkg);
+          out.push({ name: a.name || a.label || pkg, packageName: pkg });
+        });
+        out.sort((x, y) => x.name.localeCompare(y.name, "id", { sensitivity: "base" }));
+        return out;
+      }
+
+      function loadInstalledAppsFromBridge(notify = false) {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.getInstalledApps === "function") {
+            const res = window.AndroidBridge.getInstalledApps();
+            androidApps = normalizeApps(res);
+            document.getElementById("apps-badge-count").textContent = androidApps.length;
+            renderStartLists(document.getElementById("start-search").value);
+            renderHomeGrid();
+            setTimeout(hydrateVisibleAppIcons, 80);
+            if (notify) toast(`${androidApps.length} aplikasi HP dimuat`);
+            return true;
+          }
+        } catch (e) {}
+        if (notify) toast("Daftar aplikasi HP tersedia saat berjalan di APK Android");
+        return false;
+      }
+
+      function isAppPinned(pkg) {
+        return state.homeTiles.some((t) => t.type === "app" && t.pkg === pkg);
+      }
+
+      function togglePinApp(app) {
+        const idx = state.homeTiles.findIndex((t) => t.type === "app" && t.pkg === app.packageName);
+        if (idx >= 0) {
+          state.homeTiles.splice(idx, 1);
+          toast(`${app.name} dilepas dari Home`);
+        } else {
+          state.homeTiles.push({
+            id: "app-" + app.packageName.replace(/[^a-zA-Z0-9_-]/g, "_"),
+            type: "app",
+            pkg: app.packageName,
+            name: app.name,
+            size: "1x1"
+          });
+          toast(`${app.name} ditambahkan ke Home!`);
+        }
+        saveState();
+        renderHomeGrid();
+        vibrateLight();
+      }
+
+      /* ========== SOCIAL & O365 DEFINITIONS ========== */
+      const SOCIAL_APPS = [
+        { id: "facebook",  name: "Facebook",  emoji: "📘", pkg: "com.facebook.katana",       url: "https://m.facebook.com" },
+        { id: "x",         name: "X",         emoji: "𝕏",  pkg: "com.twitter.android",       url: "https://x.com" },
+        { id: "instagram", name: "Instagram", emoji: "📸", pkg: "com.instagram.android",     url: "https://instagram.com" },
+        { id: "tiktok",    name: "TikTok",    emoji: "🎵", pkg: "com.zhiliaoapp.musically",  url: "https://tiktok.com" },
+        { id: "youtube",   name: "YouTube",   emoji: "▶️", pkg: "com.google.android.youtube",url: "https://m.youtube.com" },
+        { id: "whatsapp",  name: "WhatsApp",  emoji: "💬", pkg: "com.whatsapp",              url: "https://web.whatsapp.com" }
+      ];
+
+      const O365_TILES = [
+        { name: "PowerPoint", emoji: "📊", bg: "rgba(254,215,170,0.78)", url: "https://www.office.com/launch/powerpoint" },
+        { name: "Excel",      emoji: "📗", bg: "rgba(187,247,208,0.78)", url: "https://www.office.com/launch/excel" },
+        { name: "Outlook",    emoji: "📧", bg: "rgba(191,219,254,0.78)", url: "https://outlook.live.com" },
+        { name: "Word",       emoji: "📘", bg: "rgba(219,234,254,0.82)", url: "https://www.office.com/launch/word" },
+        { name: "OneNote",    emoji: "🟣", bg: "rgba(233,213,255,0.8)",  action: () => openNotesWindow() },
+        { name: "Teams",      emoji: "👥", bg: "rgba(199,210,254,0.8)",  action: () => openSocialHubWindow() }
+      ];
+
+      const RECENT_BUILTINS = [
+        { name: "Semua Aplikasi HP", emoji: "⊞", action: () => openAppDrawerWindow("hp") },
+        { name: "Notes / OneNote",   emoji: "📝", action: () => openNotesWindow() },
+        { name: "Social Hub",        emoji: "💬", action: () => openSocialHubWindow() },
+        { name: "File Explorer",     emoji: "📁", action: () => openExplorerWindow() },
+        { name: "Camera",            emoji: "📷", action: () => openCameraWindow() },
+        { name: "Gallery / Photos",  emoji: "🖼", action: () => openGalleryWindow() },
+        { name: "Calculator",        emoji: "🧮", action: () => openCalcWindow() },
+        { name: "Calendar",          emoji: "📅", action: () => openCalendarWindow() },
+        { name: "Phone Dialer",      emoji: "📞", action: () => openPhoneWindow() }
+      ];
+
+      function launchExternalApp(pkg, url, label) {
+        closeStartMenu();
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.openApp === "function") {
+            const ok = window.AndroidBridge.openApp(pkg);
+            if (ok !== false) {
+              toast(`Membuka ${label}...`);
+              return;
+            }
+          }
+        } catch (e) {}
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+          toast(`Membuka ${label} (Web)`);
+        } else {
+          toast(`${label} belum terpasang`);
+        }
+      }
+
+      /* ========== APPLY THEME, PROPORTIONS & LIVE MODE ========== */
+      function applyAppearance() {
+        const root = document.documentElement;
+        const effectiveCols = state.desktopMode ? Math.max(4, state.desktopCols) : state.gridCols;
+        root.style.setProperty("--glass-opacity", String(state.glassOpacity));
+        root.style.setProperty("--glass-blur", state.glassBlur + "px");
+        root.style.setProperty("--font-family", state.fontFamily);
+        root.style.setProperty("--grid-cols", String(effectiveCols));
+        root.style.setProperty("--tile-unit", state.tileUnit + "px");
+        root.style.setProperty("--tile-gap", state.tileGap + "px");
+        root.style.setProperty("--tile-radius", state.tileRadius + "px");
+        root.style.setProperty("--grid-valign", state.gridValign || "flex-start");
+        root.style.setProperty("--dim-level", String(((100 - state.brightness) / 100) * 0.65));
+
+        const wpEl = document.getElementById("wallpaper");
+        const preset = WALLPAPERS[state.wallpaperPreset] || WALLPAPERS.bloomLight;
+        if (state.customWallpaper) {
+          wpEl.style.backgroundImage = `url("${state.customWallpaper}")`;
+          document.body.classList.remove("dark-skin");
+        } else {
+          wpEl.style.backgroundImage = preset.bg;
+          document.body.classList.toggle("dark-skin", !!preset.dark);
+        }
+
+        document.body.classList.remove("live-hidup", "live-halus", "live-diam");
+        document.body.classList.add("live-" + (state.liveMode || "hidup"));
+
+        const mCard = document.getElementById("music-card");
+        mCard.className = "";
+        if (state.musicSkin && state.musicSkin !== "light") mCard.classList.add("skin-" + state.musicSkin);
+
+        document.getElementById("gesture-pill").style.display = state.showGesturePill ? "block" : "none";
+        document.body.classList.toggle("desktop-mode", !!state.desktopMode);
+        document.body.classList.toggle("edit-mode", editMode);
+        document.getElementById("desktop-mode-btn").classList.toggle("active", !!state.desktopMode);
+        document.getElementById("tb-edit").classList.toggle("active", editMode);
+        document.getElementById("tray-hdmi").style.display = state.desktopMode ? "inline" : "none";
+
+        const isPro = !!state.license.pro;
+        document.getElementById("start-license-dot").className = "tile-badge-dot " + (isPro ? "dot-pro" : "dot-trial");
+        document.getElementById("start-license-text").textContent = isPro ? "PRO" : "TRIAL";
+      }
+
+      /* ========== FULL TIME HELPERS ========== */
+      function getCurrentDisplayDate() {
+        const t = state.time;
+        if (t.manualEnabled && t.manualTimestamp) {
+          if (t.manualFrozen) return new Date(t.manualTimestamp);
+          return new Date(Date.now() + (t.manualOffsetMs || 0));
+        }
+        return new Date();
+      }
+
+      function getGreeting(hour) {
+        if (hour < 11) return "Selamat Pagi";
+        if (hour < 15) return "Selamat Siang";
+        if (hour < 19) return "Selamat Sore";
+        return "Selamat Malam";
+      }
+
+      function getTodayEventKey(d) {
+        return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      }
+
+      /* ========== BUILD LIVE TILE HTML ========== */
+      function buildTileInner(tile) {
+        const d = getCurrentDisplayDate();
+        const locale = state.time.locale === "en" ? "en-US" : "id-ID";
+        const timeStr = d.toLocaleTimeString(locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: state.time.showSeconds ? "2-digit" : undefined,
+          hour12: !state.time.is24h
+        });
+        const shortDate = d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+        const longDay = d.toLocaleDateString(locale, { weekday: "long" });
+        const monthYear = d.toLocaleDateString(locale, { month: "long", year: "numeric" });
+        const isPro = !!state.license.pro;
+
+        if (tile.type === "app") {
+          const uri = iconCache.get(tile.pkg) || "";
+          const initial = escHtml((tile.name || "A").charAt(0).toUpperCase());
+          const iconHtml = uri
+            ? `<img src="${uri}" alt="${escHtml(tile.name)}" class="tile-app-img" data-app-pkg="${escHtml(tile.pkg)}" />`
+            : `<div class="tile-app-fallback" style="background:${colorFromStr(tile.pkg)};" data-app-pkg="${escHtml(tile.pkg)}" data-app-name="${escHtml(tile.name)}" data-img-cls="tile-app-img">${initial}</div>`;
+
+          if (tile.size === "1x1") {
+            return {
+              tint: "",
+              html: `
+                <div class="live-face face-a">
+                  <div class="tile-icon-center">${iconHtml}<div class="tile-title">${escHtml(tile.name)}</div></div>
+                </div>
+                <div class="live-face face-b">
+                  <div class="tile-icon-center">
+                    <div class="tile-kicker">Aplikasi HP</div>
+                    <div class="tile-title" style="white-space:normal;">${escHtml(tile.name)}</div>
+                    <div style="font-size:10px;opacity:.72;">Ketuk buka</div>
+                  </div>
+                </div>`
+            };
+          }
+          return {
+            tint: "",
+            html: `
+              <div class="live-face face-a">
+                <div class="tile-wide-row">
+                  ${iconHtml}
+                  <div style="min-width:0;flex:1;">
+                    <div class="tile-title" style="font-size:13.5px;">${escHtml(tile.name)}</div>
+                    <div class="clock-sub" style="margin-top:2px;">Aplikasi Terpasang</div>
+                  </div>
+                </div>
+              </div>
+              <div class="live-face face-b">
+                <div class="tile-wide-row">
+                  ${iconHtml}
+                  <div style="min-width:0;flex:1;">
+                    <div class="tile-kicker">Live Shortcut</div>
+                    <div class="tile-title" style="font-size:13px;">${escHtml(tile.name)}</div>
+                    <div style="font-size:10.5px;opacity:.75;">${timeStr} • Siap dibuka</div>
+                  </div>
+                </div>
+              </div>`
+          };
+        }
+
+        switch (tile.key) {
+          case "clock":
+            return {
+              tint: "tint-blue",
+              html: `
+                <div class="live-face face-a">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="tile-kicker">Win FD Mobile</span>
+                    <span class="clock-pulse"></span>
+                  </div>
+                  <div>
+                    <div class="clock-digits" data-live="clock-time">${escHtml(timeStr)}</div>
+                    <div class="clock-sub" data-live="clock-date">${escHtml(shortDate)}</div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <span style="font-size:11px;font-weight:700;" data-live="clock-weather">${escHtml(state.time.weather)} • ${escHtml(state.time.location)}</span>
+                    <span class="tile-badge-dot ${isPro ? "dot-pro" : "dot-trial"}"></span>
+                  </div>
+                </div>
+                <div class="live-face face-b">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="tile-kicker">${escHtml(getGreeting(d.getHours()))}</span>
+                    <span class="tile-badge-dot ${isPro ? "dot-pro" : "dot-trial"}"></span>
+                  </div>
+                  <div>
+                    <div style="font-size:19px;font-weight:700;">${escHtml(state.time.location)}</div>
+                    <div style="font-size:26px;font-weight:700;margin-top:4px;">${escHtml(state.time.weather)}</div>
+                  </div>
+                  <div style="font-size:10.5px;font-weight:700;opacity:.8;">Lisensi: ${isPro ? "PRO AKTIF" : "TRIAL"} • Ketuk atur jam</div>
+                </div>`
+            };
+
+          case "calendar": {
+            const ev = state.events[getTodayEventKey(d)] || "";
+            return {
+              tint: "tint-indigo",
+              html: `
+                <div class="live-face face-a">
+                  <div class="tile-wide-row">
+                    <div style="min-width:48px;text-align:center;">
+                      <div class="cal-big-day" data-live="cal-day">${d.getDate()}</div>
+                      <div class="tile-kicker">${escHtml(d.toLocaleDateString(locale, { weekday: "short" }))}</div>
+                    </div>
+                    <div style="min-width:0;flex:1;">
+                      <div class="tile-title" style="font-size:13px;">${escHtml(longDay)}</div>
+                      <div class="clock-sub">${escHtml(monthYear)}</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="live-face face-b">
+                  <div style="display:flex;flex-direction:column;justify-content:center;height:100%;gap:3px;">
+                    <div class="tile-kicker">Agenda Hari Ini</div>
+                    <div class="tile-title" style="font-size:12.5px;white-space:normal;">${escHtml(ev || "Belum ada agenda. Ketuk untuk tambah.")}</div>
+                  </div>
+                </div>`
+            };
+          }
+
+          case "system": {
+            const chargingCls = batteryCharging ? "charging" : "";
+            const devModeLabel = state.desktopMode ? "HDMI / Desktop Aktif" : "Mode Ponsel";
+            return {
+              tint: "tint-green",
+              html: `
+                <div class="live-face face-a">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="tile-kicker">${batteryCharging ? "⚡ Mengisi Daya" : "Baterai Live"}</span>
+                    <strong style="font-size:15px;" data-live="bat-val">${batteryLevel}%</strong>
+                  </div>
+                  <div class="bat-track"><div class="bat-fill ${chargingCls}" data-live="bat-fill" style="width:${batteryLevel}%;"></div></div>
+                  <div style="font-size:10.5px;font-weight:700;opacity:.8;" data-live="sys-mode">${escHtml(devModeLabel)}</div>
+                </div>
+                <div class="live-face face-b">
+                  <div class="tile-kicker">Pusat Kontrol</div>
+                  <div style="font-size:13px;font-weight:700;">Wi-Fi • BT • Layar • Notif</div>
+                  <div style="font-size:10.5px;opacity:.78;">${androidApps.length} app HP terdeteksi</div>
+                </div>`
+            };
+          }
+
+          case "social": {
+            const icons = SOCIAL_APPS.map((s, idx) =>
+              `<span class="mini-soc ${idx === socialSpot ? "spot" : ""}" data-soc-idx="${idx}">${s.emoji}</span>`
+            ).join("");
+            return {
+              tint: "tint-purple",
+              html: `
+                <div style="display:flex;flex-direction:column;justify-content:space-between;height:100%;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="tile-kicker">Social Hub</span>
+                    <span style="font-size:10px;font-weight:700;opacity:.78;">6 App</span>
+                  </div>
+                  <div class="social-mosaic">${icons}</div>
+                </div>`
+            };
+          }
+
+          case "gallery": {
+            const hasPhotos = state.photos.length > 0;
+            const slideStyle = hasPhotos
+              ? `background-image:url("${state.photos[slideStep % state.photos.length].url}");`
+              : `background:${GALLERY_DEMO_SLIDES[slideStep % GALLERY_DEMO_SLIDES.length]};`;
+            return {
+              tint: "",
+              bgHtml: `<div class="gal-bg" data-live="gal-bg" style='${slideStyle}'></div><div class="gal-scrim"></div>`,
+              html: `
+                <div style="display:flex;flex-direction:column;justify-content:space-between;height:100%;position:relative;z-index:2;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="tile-kicker gal-label">Galeri Live</span>
+                    <span class="gal-label" style="font-size:10px;font-weight:700;">${hasPhotos ? state.photos.length + " Foto" : "Demo"}</span>
+                  </div>
+                  <div class="tile-title gal-label" style="font-size:13px;">${hasPhotos ? "Slideshow Foto" : "Kenangan Visual"}</div>
+                </div>`
+            };
+          }
+
+          case "desktop":
+            return {
+              tint: "tint-blue",
+              extraCls: state.desktopMode ? "desktop-on" : "",
+              html: `
+                <div class="tile-wide-row">
+                  <div style="font-size:28px;">🖥</div>
+                  <div style="min-width:0;flex:1;">
+                    <div class="tile-title" style="font-size:13px;">Desktop / HDMI</div>
+                    <div class="clock-sub">${state.desktopMode ? "Aktif (Mode TV)" : "Ketuk / Colok HDMI"}</div>
+                  </div>
+                </div>`
+            };
+
+          case "notes": {
+            const n = state.notes[slideStep % Math.max(1, state.notes.length)] || { title: "Belum ada catatan" };
+            return {
+              tint: "tint-amber",
+              html: `
+                <div class="live-face face-a">
+                  <div class="tile-icon-center">
+                    <span style="font-size:26px;">📝</span>
+                    <div class="tile-title">Catatan</div>
+                  </div>
+                </div>
+                <div class="live-face face-b">
+                  <div style="display:flex;flex-direction:column;justify-content:space-between;height:100%;">
+                    <span class="tile-kicker">Terbaru</span>
+                    <div class="tile-title" style="white-space:normal;font-size:11px;">${escHtml(n.title)}</div>
+                  </div>
+                </div>`
+            };
+          }
+
+          case "apps":
+            return {
+              tint: "tint-indigo",
+              html: `
+                <div class="tile-icon-center">
+                  <span style="font-size:26px;font-weight:700;color:var(--accent);">⊞</span>
+                  <div class="tile-title">App HP (${androidApps.length})</div>
+                </div>`
+            };
+
+          default: {
+            const b = BUILTIN_CATALOG[tile.key] || { name: tile.key, emoji: "📦" };
+            return {
+              tint: tile.key === "whatsapp" || tile.key === "phone" ? "tint-green"
+                  : tile.key === "camera" ? "tint-rose" : "",
+              html: `
+                <div class="tile-icon-center">
+                  <span style="font-size:28px;">${b.emoji}</span>
+                  <div class="tile-title">${escHtml(b.name)}</div>
+                </div>`
+            };
+          }
+        }
+      }
+
+      function executeTileAction(tile) {
+        if (tile.type === "app") {
+          launchExternalApp(tile.pkg, "", tile.name);
+          return;
+        }
+        switch (tile.key) {
+          case "clock":    openSettingsWindow("waktu"); break;
+          case "calendar": openCalendarWindow(); break;
+          case "system":   document.getElementById("quick-center").classList.add("open"); break;
+          case "social":   openSocialHubWindow(); break;
+          case "gallery":  openGalleryWindow(); break;
+          case "desktop":  toggleDesktopMode(); break;
+          case "phone":    openPhoneWindow(); break;
+          case "camera":   openCameraWindow(); break;
+          case "whatsapp": launchExternalApp("com.whatsapp", "https://web.whatsapp.com", "WhatsApp"); break;
+          case "notes":    openNotesWindow(); break;
+          case "explorer": openExplorerWindow(); break;
+          case "apps":     openAppDrawerWindow("hp"); break;
+          case "calc":     openCalcWindow(); break;
+          case "browser":  launchExternalApp("com.android.chrome", "https://www.google.com", "Browser"); break;
+          case "settings": openSettingsWindow("tampilan"); break;
+        }
+      }
+
+      /* ========== RENDER HOME GRID + EDIT CONTROLS + DRAG/DROP ========== */
+      function renderHomeGrid() {
+        const grid = document.getElementById("home-grid");
+        grid.innerHTML = "";
+
+        state.homeTiles.forEach((tile, idx) => {
+          const el = document.createElement("div");
+          const spec = buildTileInner(tile);
+          const tSize = tile.size || "1x1";
+          const [rawW, rawH] = tSize.split("x").map((n) => parseInt(n, 10) || 1);
+          const effCols = state.desktopMode ? Math.max(4, state.desktopCols) : state.gridCols;
+          el.className = `live-tile tile-${tSize} ${spec.tint || ""} ${spec.extraCls || ""}`;
+          el.style.gridColumn = `span ${Math.min(rawW, effCols)}`;
+          el.style.gridRow = `span ${rawH}`;
+          el.style.setProperty("--sheen-delay", `${(idx * 1.1) % 7}s`);
+          el.dataset.tileId = tile.id;
+          el.draggable = editMode;
+
+          const sizeLabel = (tile.size || "1x1").replace("x", "×");
+          el.innerHTML = `
+            ${spec.bgHtml || ""}
+            <div class="tile-inner">${spec.html}</div>
+            <div class="tile-edit-ui">
+              <div class="edit-top-row">
+                <div style="display:flex;gap:3px;">
+                  <button class="ed-btn ed-prev" title="Geser ke kiri/atas">◀</button>
+                  <button class="ed-btn ed-next" title="Geser ke kanan/bawah">▶</button>
+                </div>
+                <button class="ed-btn del ed-del" title="Hapus dari Home">✕</button>
+              </div>
+              <div class="edit-bot-row">
+                <button class="ed-btn sz ed-size" title="Ganti ukuran">${sizeLabel}</button>
+              </div>
+            </div>
+          `;
+
+          // Edit controls
+          el.querySelector(".ed-prev").onclick = (e) => {
+            e.stopPropagation();
+            if (idx > 0) {
+              const tmp = state.homeTiles[idx - 1];
+              state.homeTiles[idx - 1] = state.homeTiles[idx];
+              state.homeTiles[idx] = tmp;
+              saveState(); renderHomeGrid(); vibrateLight();
+            }
+          };
+          el.querySelector(".ed-next").onclick = (e) => {
+            e.stopPropagation();
+            if (idx < state.homeTiles.length - 1) {
+              const tmp = state.homeTiles[idx + 1];
+              state.homeTiles[idx + 1] = state.homeTiles[idx];
+              state.homeTiles[idx] = tmp;
+              saveState(); renderHomeGrid(); vibrateLight();
+            }
+          };
+          el.querySelector(".ed-del").onclick = (e) => {
+            e.stopPropagation();
+            state.homeTiles.splice(idx, 1);
+            saveState(); renderHomeGrid(); vibrateLight();
+          };
+          el.querySelector(".ed-size").onclick = (e) => {
+            e.stopPropagation();
+            const cur = TILE_SIZES_ORDER.indexOf(tile.size || "1x1");
+            tile.size = TILE_SIZES_ORDER[(cur + 1) % TILE_SIZES_ORDER.length];
+            saveState(); renderHomeGrid(); vibrateLight();
+          };
+
+          // Tap & Long Press to enter Edit Mode
+          let lpTimer = null, lpTriggered = false;
+          el.addEventListener("touchstart", () => {
+            if (editMode) return;
+            lpTriggered = false;
+            lpTimer = setTimeout(() => {
+              lpTriggered = true;
+              setEditMode(true);
+              vibrateLight();
+            }, 480);
+          }, { passive: true });
+          el.addEventListener("touchmove", () => clearTimeout(lpTimer), { passive: true });
+          el.addEventListener("touchend", () => clearTimeout(lpTimer), { passive: true });
+
+          el.addEventListener("click", (e) => {
+            if (editMode || lpTriggered || e.target.closest(".ed-btn")) return;
+            executeTileAction(tile);
+          });
+
+          // HTML5 drag-and-drop swap in Edit Mode
+          el.addEventListener("dragstart", () => {
+            if (!editMode) return;
+            dragSrcId = tile.id;
+            el.classList.add("dragging");
+          });
+          el.addEventListener("dragend", () => {
+            dragSrcId = null;
+            el.classList.remove("dragging");
+            document.querySelectorAll(".drag-over").forEach((n) => n.classList.remove("drag-over"));
+          });
+          el.addEventListener("dragover", (e) => {
+            if (!editMode || !dragSrcId || dragSrcId === tile.id) return;
+            e.preventDefault();
+            el.classList.add("drag-over");
+          });
+          el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+          el.addEventListener("drop", (e) => {
+            e.preventDefault();
+            el.classList.remove("drag-over");
+            if (!editMode || !dragSrcId || dragSrcId === tile.id) return;
+            const from = state.homeTiles.findIndex((t) => t.id === dragSrcId);
+            const to = state.homeTiles.findIndex((t) => t.id === tile.id);
+            if (from < 0 || to < 0) return;
+            const moved = state.homeTiles.splice(from, 1)[0];
+            state.homeTiles.splice(to, 0, moved);
+            saveState(); renderHomeGrid(); vibrateLight();
+          });
+
+          grid.appendChild(el);
+        });
+
+        setTimeout(hydrateVisibleAppIcons, 30);
+      }
+
+      function setEditMode(on) {
+        editMode = !!on;
+        closeStartMenu();
+        document.getElementById("quick-center").classList.remove("open");
+        applyAppearance();
+        renderHomeGrid();
+        if (editMode) toast("Mode Atur Tile aktif: geser, ubah ukuran, atau ＋ App HP");
+      }
+
+      /* ========== LIVE TILE PULSE ENGINE ========== */
+      function tickLiveTiles() {
+        if (state.liveMode === "diam" || editMode) return;
+        flipStep++;
+        const tiles = document.querySelectorAll(".live-tile");
+        tiles.forEach((el, idx) => {
+          if (!el.querySelector(".face-b")) return;
+          const shouldFlip = ((flipStep + idx) % 3) === 0;
+          el.classList.toggle("flipped", shouldFlip);
+        });
+
+        socialSpot = (socialSpot + 1) % SOCIAL_APPS.length;
+        document.querySelectorAll(".mini-soc").forEach((n) => {
+          n.classList.toggle("spot", +n.dataset.socIdx === socialSpot);
+        });
+
+        if (flipStep % 2 === 0) {
+          slideStep++;
+          const galBg = document.querySelector('[data-live="gal-bg"]');
+          if (galBg) {
+            if (state.photos.length) {
+              galBg.style.backgroundImage = `url("${state.photos[slideStep % state.photos.length].url}")`;
+            } else {
+              galBg.style.background = GALLERY_DEMO_SLIDES[slideStep % GALLERY_DEMO_SLIDES.length];
+            }
+          }
+        }
+      }
+
+      /* ========== RENDER START MENU LISTS ========== */
+      function renderStartLists(filter = "") {
+        const q = filter.trim().toLowerCase();
+        const recentEl = document.getElementById("recent-list");
+        recentEl.innerHTML = "";
+
+        const combined = [
+          ...androidApps.map((a) => ({
+            type: "app",
+            name: a.name,
+            pkg: a.packageName,
+            action: () => launchExternalApp(a.packageName, "", a.name)
+          })),
+          ...RECENT_BUILTINS.map((b) => ({ type: "builtin", name: b.name, emoji: b.emoji, action: b.action }))
+        ].filter((a) => !q || a.name.toLowerCase().includes(q));
+
+        const shown = q ? combined.slice(0, 40) : combined.slice(0, 22);
+        shown.forEach((app) => {
+          const row = document.createElement("div");
+          row.className = "app-row";
+          if (app.type === "app") {
+            const uri = iconCache.get(app.pkg) || "";
+            const ico = uri
+              ? `<img src="${uri}" alt="" class="row-icon-img" data-app-pkg="${escHtml(app.pkg)}" />`
+              : `<span class="row-icon-fallback" style="background:${colorFromStr(app.pkg)};" data-app-pkg="${escHtml(app.pkg)}" data-app-name="${escHtml(app.name)}" data-img-cls="row-icon-img">${escHtml(app.name.charAt(0).toUpperCase())}</span>`;
+            row.innerHTML = `${ico}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${escHtml(app.name)}</span>`;
+          } else {
+            row.innerHTML = `<span class="row-icon-emoji">${app.emoji}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${escHtml(app.name)}</span>`;
+          }
+          row.addEventListener("click", () => { closeStartMenu(); app.action(); });
+          recentEl.appendChild(row);
+        });
+
+        document.getElementById("apps-badge-count").textContent = androidApps.length;
+
+        const o365El = document.getElementById("o365-grid");
+        o365El.innerHTML = "";
+        O365_TILES.filter((t) => !q || t.name.toLowerCase().includes(q)).forEach((t) => {
+          const el = document.createElement("div");
+          el.className = "o365-tile";
+          el.style.background = t.bg;
+          el.innerHTML = `<span style="font-size:21px;">${t.emoji}</span><span>${escHtml(t.name)}</span>`;
+          el.addEventListener("click", () => {
+            closeStartMenu();
+            if (t.action) t.action();
+            else launchExternalApp("", t.url, t.name);
+          });
+          o365El.appendChild(el);
+        });
+
+        const socEl = document.getElementById("start-social-row");
+        socEl.innerHTML = "";
+        SOCIAL_APPS.forEach((s) => {
+          const b = document.createElement("button");
+          b.className = "social-btn";
+          b.innerHTML = `<span style="font-size:18px;">${s.emoji}</span><span>${escHtml(s.name)}</span>`;
+          b.addEventListener("click", () => launchExternalApp(s.pkg, s.url, s.name));
+          socEl.appendChild(b);
+        });
+
+        setTimeout(hydrateVisibleAppIcons, 40);
+      }
+
+      /* ========== LIVE CLOCK UPDATES (IN-PLACE, NO FLICKER) ========== */
+      function updateClocks() {
+        const d = getCurrentDisplayDate();
+        const t = state.time;
+        const locale = t.locale === "en" ? "en-US" : "id-ID";
+        const timeStr = d.toLocaleTimeString(locale, {
+          hour: "2-digit", minute: "2-digit",
+          second: t.showSeconds ? "2-digit" : undefined,
+          hour12: !t.is24h
+        });
+        const shortDate = d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+        const longDate = d.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "short", year: "numeric" });
+
+        document.querySelectorAll('[data-live="clock-time"]').forEach((n) => n.textContent = timeStr);
+        document.querySelectorAll('[data-live="clock-date"]').forEach((n) => n.textContent = shortDate);
+        document.querySelectorAll('[data-live="clock-weather"]').forEach((n) => n.textContent = `${t.weather} • ${t.location}`);
+        document.querySelectorAll('[data-live="cal-day"]').forEach((n) => n.textContent = String(d.getDate()));
+        document.querySelectorAll('[data-live="bat-val"]').forEach((n) => n.textContent = batteryLevel + "%");
+        document.querySelectorAll('[data-live="bat-fill"]').forEach((n) => {
+          n.style.width = batteryLevel + "%";
+          n.classList.toggle("charging", batteryCharging);
+        });
+        document.querySelectorAll('[data-live="sys-mode"]').forEach((n) => {
+          n.textContent = state.desktopMode ? "HDMI / Desktop Aktif" : "Mode Ponsel";
+        });
+
+        document.getElementById("start-time-pill").textContent = timeStr;
+        document.getElementById("tray-clock").textContent = timeStr;
+        document.getElementById("qc-time").textContent = timeStr;
+        document.getElementById("lock-time").textContent = timeStr;
+        document.getElementById("lock-date").textContent = longDate;
+        document.getElementById("lock-weather").textContent = `${t.weather} | ${t.location}`;
+        document.getElementById("tray-battery").textContent = (batteryCharging ? "⚡ " : "🔋 ") + batteryLevel + "%";
+        document.getElementById("qc-battery").textContent = `🔋 Baterai: ${batteryLevel}%${batteryCharging ? " (Mengisi)" : ""}`;
+      }
+
+      /* ========== START MENU, DESKTOP MODE & FULLSCREEN ========== */
+      function toggleStartMenu(focusMusic = false) {
+        const sm = document.getElementById("start-menu");
+        document.getElementById("quick-center").classList.remove("open");
+        const willOpen = focusMusic ? true : !sm.classList.contains("open");
+        sm.classList.toggle("open", willOpen);
+        document.getElementById("tb-start").classList.toggle("active", willOpen);
+        if (willOpen && focusMusic) {
+          setTimeout(() => document.getElementById("music-card").scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+        }
+      }
+      function closeStartMenu() {
+        document.getElementById("start-menu").classList.remove("open");
+        document.getElementById("tb-start").classList.remove("active");
+      }
+
+      function toggleDesktopMode(force) {
+        state.desktopMode = typeof force === "boolean" ? force : !state.desktopMode;
+        saveState();
+        applyAppearance();
+        renderHomeGrid();
+        toast(state.desktopMode ? "Desktop Mode (HDMI / TV) Aktif" : "Mode Ponsel Aktif");
+      }
+
+      function toggleFullscreen() {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.setImmersiveMode === "function") {
+            window.AndroidBridge.setImmersiveMode(true);
+            toast("Mode Full Screen Immersive aktif");
+            return;
+          }
+        } catch (e) {}
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+          toast("Mode Full Screen diminta");
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      /* ========== MUSIC PLAYER (INSIDE START MENU ONLY) ========== */
+      const audioEl = document.getElementById("audio-el");
+      let tracks = [{
+        id: "demo-1",
+        title: "Midnight Horizon (Win FD Demo)",
+        artist: "Built-in Web Audio • Trial Mode",
+        source: "demo",
+        duration: 32
+      }];
+      let currentIdx = 0, isPlaying = false, isShuffle = false, isRepeat = false, showWave = false;
+      let audioCtx = null, synthTimer = null, synthPos = 0, waveRaf = null;
+
+      function fmtSec(s) {
+        s = Math.max(0, Math.floor(s || 0));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }
+      function updateMusicUI() {
+        const t = tracks[currentIdx] || tracks[0];
+        document.getElementById("music-title").textContent = t.title;
+        document.getElementById("music-artist").textContent = t.artist;
+        document.getElementById("btn-play").textContent = isPlaying ? "⏸" : "▶";
+        document.getElementById("album-art").classList.toggle("playing", isPlaying);
+        document.getElementById("btn-shuffle").classList.toggle("active", isShuffle);
+        document.getElementById("btn-repeat").classList.toggle("active", isRepeat);
+        document.getElementById("btn-wave").classList.toggle("active", showWave);
+        document.getElementById("waveform-canvas").classList.toggle("show", showWave);
+      }
+      function stopSynth() { if (synthTimer) { clearInterval(synthTimer); synthTimer = null; } }
+      function playSynthChord(step) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const chords = [
+          [220, 261.63, 329.63, 392.0],
+          [174.61, 220, 261.63, 329.63],
+          [196.0, 246.94, 293.66, 392.0],
+          [164.81, 196.0, 246.94, 329.63]
+        ];
+        const chord = chords[step % chords.length];
+        const now = audioCtx.currentTime;
+        chord.forEach((freq) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(audioEl.muted ? 0.0001 : 0.045, now + 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 2.0);
+        });
+      }
+      function playTrack(idx) {
+        if (idx !== undefined) currentIdx = (idx + tracks.length) % tracks.length;
+        const t = tracks[currentIdx];
+        stopSynth(); audioEl.pause(); isPlaying = true;
+        if (t.source === "demo") {
+          playSynthChord(Math.floor(synthPos / 2));
+          synthTimer = setInterval(() => {
+            synthPos += 0.5;
+            if (synthPos % 2 === 0) playSynthChord(Math.floor(synthPos / 2));
+            if (synthPos >= t.duration) { synthPos = 0; if (!isRepeat) nextTrack(); }
+            document.getElementById("music-cur").textContent = fmtSec(synthPos);
+            document.getElementById("music-dur").textContent = fmtSec(t.duration);
+            document.getElementById("music-seek").value = (synthPos / t.duration) * 100;
+          }, 500);
+        } else {
+          audioEl.src = t.url;
+          audioEl.play().catch(() => toast("Ketuk Play lagi untuk memutar audio"));
+        }
+        updateMusicUI(); drawWave();
+      }
+      function togglePlay() {
+        if (isPlaying) { isPlaying = false; stopSynth(); audioEl.pause(); updateMusicUI(); }
+        else playTrack(currentIdx);
+      }
+      function nextTrack() {
+        if (tracks.length <= 1) return playTrack(0);
+        synthPos = 0;
+        playTrack(isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIdx + 1) % tracks.length);
+      }
+      function prevTrack() { synthPos = 0; playTrack((currentIdx - 1 + tracks.length) % tracks.length); }
+      function drawWave() {
+        if (!showWave) return;
+        const canvas = document.getElementById("waveform-canvas");
+        const ctx = canvas.getContext("2d");
+        const w = (canvas.width = canvas.offsetWidth || 260), h = (canvas.height = 28);
+        ctx.clearRect(0, 0, w, h);
+        const bars = 30;
+        for (let i = 0; i < bars; i++) {
+          const amp = isPlaying ? (Math.sin(Date.now() * 0.008 + i * 0.55) * 0.5 + 0.5) : 0.15;
+          const bh = Math.max(3, amp * (h - 6));
+          ctx.fillStyle = "rgba(0, 120, 212, 0.8)";
+          ctx.fillRect(i * (w / bars) + 1, (h - bh) / 2, Math.max(2, w / bars - 3), bh);
+        }
+        if (isPlaying && showWave) waveRaf = requestAnimationFrame(drawWave);
+      }
+      audioEl.addEventListener("timeupdate", () => {
+        if (tracks[currentIdx]?.source === "demo") return;
+        const dur = audioEl.duration || 0;
+        document.getElementById("music-cur").textContent = fmtSec(audioEl.currentTime);
+        document.getElementById("music-dur").textContent = fmtSec(dur);
+        document.getElementById("music-seek").value = dur ? (audioEl.currentTime / dur) * 100 : 0;
+      });
+      audioEl.addEventListener("ended", () => (isRepeat ? playTrack(currentIdx) : nextTrack()));
+
+      /* ========== WINDOW MANAGER ========== */
+      function createWindow(id, title, bodyHtml, onMount, replace = false) {
+        if (openWindows.has(id)) {
+          if (replace) {
+            openWindows.get(id).remove();
+            openWindows.delete(id);
+          } else {
+            const existing = openWindows.get(id);
+            existing.style.display = "flex";
+            existing.style.zIndex = ++zCounter;
+            return existing;
+          }
+        }
+        const win = document.createElement("div");
+        win.className = "app-window glass";
+        win.style.zIndex = ++zCounter;
+        win.dataset.winId = id;
+        win.innerHTML = `
+          <div class="win-titlebar">
+            <span>${escHtml(title)}</span>
+            <div class="win-actions">
+              <button class="win-act min" title="Minimize">─</button>
+              <button class="win-act max" title="Maximize">□</button>
+              <button class="win-act close" title="Tutup">✕</button>
+            </div>
+          </div>
+          <div class="win-body">${bodyHtml}</div>
+        `;
+        win.querySelector(".close").onclick = () => { if (id === "camera") stopCamera(); win.remove(); openWindows.delete(id); };
+        win.querySelector(".min").onclick = () => { win.style.display = "none"; };
+        win.querySelector(".max").onclick = () => { win.classList.toggle("maximized"); };
+        win.addEventListener("mousedown", () => { win.style.zIndex = ++zCounter; });
+
+        const bar = win.querySelector(".win-titlebar");
+        let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        bar.addEventListener("pointerdown", (e) => {
+          if (e.target.closest(".win-act") || win.classList.contains("maximized")) return;
+          dragging = true;
+          const r = win.getBoundingClientRect();
+          win.style.transform = "none";
+          win.style.left = r.left + "px"; win.style.top = r.top + "px";
+          sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+          bar.setPointerCapture?.(e.pointerId);
+        });
+        bar.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          win.style.left = Math.max(0, Math.min(window.innerWidth - 100, ox + (e.clientX - sx))) + "px";
+          win.style.top = Math.max(0, Math.min(window.innerHeight - 60, oy + (e.clientY - sy))) + "px";
+        });
+        bar.addEventListener("pointerup", () => { dragging = false; });
+
+        document.getElementById("windows-layer").appendChild(win);
+        openWindows.set(id, win);
+        if (typeof onMount === "function") onMount(win.querySelector(".win-body"), win);
+        return win;
+      }
+
+      /* ========== APP DRAWER (SEMUA APLIKASI HP + PIN TO HOME) ========== */
+      function openAppDrawerWindow(initialTab = "hp") {
+        createWindow("drawer", "⊞ Semua Aplikasi HP & Tile", `
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input class="input" id="dr-search" placeholder="Cari aplikasi terpasang..." />
+            <button class="btn" id="dr-refresh" title="Muat ulang daftar aplikasi">↻</button>
+          </div>
+          <div class="tabs" id="dr-tabs">
+            <button class="tab-btn ${initialTab === "hp" ? "active" : ""}" data-t="hp">Aplikasi HP (${androidApps.length})</button>
+            <button class="tab-btn ${initialTab === "builtin" ? "active" : ""}" data-t="builtin">Tile Bawaan</button>
+            <button class="tab-btn ${initialTab === "pinned" ? "active" : ""}" data-t="pinned">Di Home (${state.homeTiles.length})</button>
+          </div>
+          <div id="dr-list"></div>
+        `, (body) => {
+          let curTab = initialTab;
+          const list = body.querySelector("#dr-list");
+          const sInp = body.querySelector("#dr-search");
+
+          function render() {
+            const q = sInp.value.trim().toLowerCase();
+            body.querySelectorAll(".tab-btn").forEach((b) => {
+              b.classList.toggle("active", b.dataset.t === curTab);
+              if (b.dataset.t === "hp") b.textContent = `Aplikasi HP (${androidApps.length})`;
+              if (b.dataset.t === "pinned") b.textContent = `Di Home (${state.homeTiles.length})`;
+            });
+            list.innerHTML = "";
+
+            if (curTab === "hp") {
+              const items = androidApps.filter((a) => !q || a.name.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q));
+              if (!items.length) {
+                list.innerHTML = `
+                  <div style="padding:14px;border-radius:14px;background:rgba(255,255,255,0.52);font-size:12px;line-height:1.5;">
+                    <strong>Belum ada aplikasi HP terdeteksi.</strong><br/>
+                    • Pastikan Anda memasang APK build terbaru dengan <code>MainActivity.kt</code> &amp; <code>AndroidManifest.xml</code> yang sudah diperbarui.<br/>
+                    • Di <strong>Poco F7 (HyperOS)</strong>, buka <em>Pengaturan → Aplikasi → Kelola aplikasi → Win FD Mobile → Izin lainnya → Mendapatkan info daftar aplikasi</em> lalu pilih <strong>Selalu izinkan</strong>.<br/>
+                    <button class="btn btn-primary btn-sm" id="dr-perm-btn" style="margin-top:8px;">Buka Info Aplikasi Win FD</button>
+                  </div>`;
+                const pb = list.querySelector("#dr-perm-btn");
+                if (pb) pb.onclick = () => {
+                  try { window.AndroidBridge?.openAppInfo?.("com.ahmadfd.winfd"); } catch (e) {}
+                };
+                return;
+              }
+              items.forEach((a) => {
+                const pinned = isAppPinned(a.packageName);
+                const uri = iconCache.get(a.packageName) || "";
+                const ico = uri
+                  ? `<img src="${uri}" alt="" class="row-icon-img" data-app-pkg="${escHtml(a.packageName)}" />`
+                  : `<span class="row-icon-fallback" style="background:${colorFromStr(a.packageName)};" data-app-pkg="${escHtml(a.packageName)}" data-app-name="${escHtml(a.name)}" data-img-cls="row-icon-img">${escHtml(a.name.charAt(0).toUpperCase())}</span>`;
+                const row = document.createElement("div");
+                row.className = "app-drawer-item";
+                row.innerHTML = `
+                  ${ico}
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</div>
+                    <div style="font-size:10px;opacity:.68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.packageName)}</div>
+                  </div>
+                  <button class="btn btn-sm ${pinned ? "btn-primary" : ""}" data-act="pin">${pinned ? "✓ Home" : "+ Home"}</button>
+                `;
+                row.onclick = (e) => {
+                  if (e.target.closest('[data-act="pin"]')) return;
+                  launchExternalApp(a.packageName, "", a.name);
+                };
+                row.querySelector('[data-act="pin"]').onclick = (e) => {
+                  e.stopPropagation();
+                  togglePinApp(a);
+                  render();
+                };
+                list.appendChild(row);
+              });
+              setTimeout(hydrateVisibleAppIcons, 40);
+            } else if (curTab === "builtin") {
+              Object.entries(BUILTIN_CATALOG).forEach(([key, meta]) => {
+                if (q && !meta.name.toLowerCase().includes(q)) return;
+                const already = state.homeTiles.some((t) => t.type === "builtin" && t.key === key);
+                const row = document.createElement("div");
+                row.className = "app-drawer-item";
+                row.innerHTML = `
+                  <span class="row-icon-emoji">${meta.emoji}</span>
+                  <div style="flex:1;">
+                    <div style="font-size:13px;font-weight:700;">${escHtml(meta.name)}</div>
+                    <div style="font-size:10px;opacity:.7;">Ukuran default: ${meta.defaultSize.replace("x", "×")}</div>
+                  </div>
+                  <button class="btn btn-sm ${already ? "btn-primary" : ""}" data-act="bt">${already ? "✓ Ada" : "+ Tambah"}</button>
+                `;
+                row.querySelector('[data-act="bt"]').onclick = () => {
+                  if (already) {
+                    state.homeTiles = state.homeTiles.filter((t) => !(t.type === "builtin" && t.key === key));
+                    toast(`${meta.name} dilepas dari Home`);
+                  } else {
+                    state.homeTiles.push({ id: "t-" + key + "-" + Date.now(), type: "builtin", key, size: meta.defaultSize });
+                    toast(`${meta.name} ditambahkan ke Home!`);
+                  }
+                  saveState(); renderHomeGrid(); render();
+                };
+                list.appendChild(row);
+              });
+            } else {
+              state.homeTiles.forEach((t, idx) => {
+                const label = t.type === "app" ? t.name : (BUILTIN_CATALOG[t.key]?.name || t.key);
+                const row = document.createElement("div");
+                row.className = "app-drawer-item";
+                row.innerHTML = `
+                  <span style="font-weight:700;min-width:20px;opacity:.7;">${idx + 1}</span>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:13px;font-weight:700;">${escHtml(label)}</div>
+                    <div style="font-size:10px;opacity:.7;">Ukuran: ${(t.size || "1x1").replace("x", "×")}</div>
+                  </div>
+                  <button class="btn btn-sm" data-act="sz">${(t.size || "1x1").replace("x", "×")}</button>
+                  <button class="btn btn-sm btn-danger" data-act="rm">✕</button>
+                `;
+                row.querySelector('[data-act="sz"]').onclick = () => {
+                  const cur = TILE_SIZES_ORDER.indexOf(t.size || "1x1");
+                  t.size = TILE_SIZES_ORDER[(cur + 1) % TILE_SIZES_ORDER.length];
+                  saveState(); renderHomeGrid(); render();
+                };
+                row.querySelector('[data-act="rm"]').onclick = () => {
+                  state.homeTiles.splice(idx, 1);
+                  saveState(); renderHomeGrid(); render();
+                };
+                list.appendChild(row);
+              });
+            }
+          }
+
+          body.querySelectorAll(".tab-btn").forEach((b) => b.onclick = () => { curTab = b.dataset.t; render(); });
+          sInp.oninput = render;
+          body.querySelector("#dr-refresh").onclick = () => {
+            loadInstalledAppsFromBridge(true);
+            render();
+          };
+          render();
+        }, true);
+      }
+
+      /* ========== SETTINGS WINDOW ========== */
+      function openSettingsWindow(initialTab = "tampilan") {
+        createWindow("settings", "⚙ Pengaturan — Win FD Mobile", `
+          <div class="tabs" id="set-tabs">
+            <button class="tab-btn" data-tab="tampilan">Grid &amp; Tile</button>
+            <button class="tab-btn" data-tab="tema">Tema &amp; Kaca</button>
+            <button class="tab-btn" data-tab="waktu">Waktu</button>
+            <button class="tab-btn" data-tab="hyperos">HyperOS</button>
+            <button class="tab-btn" data-tab="about">Lisensi</button>
+          </div>
+          <div id="set-content"></div>
+        `, (body) => {
+          const content = body.querySelector("#set-content");
+          function renderTab(tab) {
+            body.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+            if (tab === "tampilan") {
+              content.innerHTML = `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                  <button class="btn btn-primary" id="s-enter-edit">✎ Atur Posisi &amp; Ukuran Tile</button>
+                  <button class="btn" id="s-open-apps">＋ Tambah App HP</button>
+                </div>
+                <div class="field">
+                  <label><span>Kolom Grid HP (Proporsional)</span><span id="lbl-cols">${state.gridCols} kolom</span></label>
+                  <input type="range" id="s-cols" min="2" max="6" step="1" value="${state.gridCols}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label><span>Tinggi Dasar Tile</span><span id="lbl-unit">${state.tileUnit}px</span></label>
+                  <input type="range" id="s-unit" min="76" max="130" step="2" value="${state.tileUnit}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label><span>Jarak Antar Tile (Gap)</span><span id="lbl-gap">${state.tileGap}px</span></label>
+                  <input type="range" id="s-gap" min="6" max="22" step="1" value="${state.tileGap}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label><span>Kelengkungan Sudut (Radius)</span><span id="lbl-rad">${state.tileRadius}px</span></label>
+                  <input type="range" id="s-rad" min="12" max="34" step="1" value="${state.tileRadius}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label>Perataan Posisi Grid di Layar</label>
+                  <select id="s-valign" class="select">
+                    <option value="flex-start" ${state.gridValign === "flex-start" ? "selected" : ""}>Atas</option>
+                    <option value="center" ${state.gridValign === "center" ? "selected" : ""}>Tengah Proporsional</option>
+                    <option value="flex-end" ${state.gridValign === "flex-end" ? "selected" : ""}>Bawah (Dekat Taskbar)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Animasi Live Tile</label>
+                  <select id="s-live" class="select">
+                    <option value="hidup" ${state.liveMode === "hidup" ? "selected" : ""}>Hidup (Flip + Shimmer)</option>
+                    <option value="halus" ${state.liveMode === "halus" ? "selected" : ""}>Halus (Minimal)</option>
+                    <option value="diam" ${state.liveMode === "diam" ? "selected" : ""}>Diam (Hemat Daya)</option>
+                  </select>
+                </div>
+                <button class="btn" id="s-reset-layout">↺ Kembalikan Tata Letak Default</button>
+              `;
+              content.querySelector("#s-enter-edit").onclick = () => { openWindows.get("settings")?.remove(); openWindows.delete("settings"); setEditMode(true); };
+              content.querySelector("#s-open-apps").onclick = () => openAppDrawerWindow("hp");
+              content.querySelector("#s-cols").oninput = (e) => { state.gridCols = +e.target.value; content.querySelector("#lbl-cols").textContent = state.gridCols + " kolom"; applyAppearance(); saveState(); };
+              content.querySelector("#s-unit").oninput = (e) => { state.tileUnit = +e.target.value; content.querySelector("#lbl-unit").textContent = state.tileUnit + "px"; applyAppearance(); saveState(); };
+              content.querySelector("#s-gap").oninput = (e) => { state.tileGap = +e.target.value; content.querySelector("#lbl-gap").textContent = state.tileGap + "px"; applyAppearance(); saveState(); };
+              content.querySelector("#s-rad").oninput = (e) => { state.tileRadius = +e.target.value; content.querySelector("#lbl-rad").textContent = state.tileRadius + "px"; applyAppearance(); saveState(); };
+              content.querySelector("#s-valign").onchange = (e) => { state.gridValign = e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-live").onchange = (e) => { state.liveMode = e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-reset-layout").onclick = () => {
+                state.homeTiles = structuredClone(DEFAULT_HOME_TILES);
+                state.gridCols = 4; state.tileUnit = 98; state.tileGap = 12; state.tileRadius = 24; state.gridValign = "flex-start";
+                saveState(); applyAppearance(); renderHomeGrid(); renderTab("tampilan"); toast("Tata letak kembali default");
+              };
+            } else if (tab === "tema") {
+              content.innerHTML = `
+                <div class="field">
+                  <label><span>Transparansi Kaca</span><span id="lbl-op">${Math.round(state.glassOpacity * 100)}%</span></label>
+                  <input type="range" id="s-opacity" min="0.25" max="0.95" step="0.02" value="${state.glassOpacity}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label><span>Efek Blur Kaca</span><span id="lbl-bl">${state.glassBlur}px</span></label>
+                  <input type="range" id="s-blur" min="0" max="42" step="1" value="${state.glassBlur}" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label>Tema Pemutar Musik (di Start Menu)</label>
+                  <select id="s-mskin" class="select">
+                    <option value="light" ${state.musicSkin === "light" ? "selected" : ""}>Light Frost</option>
+                    <option value="ocean" ${state.musicSkin === "ocean" ? "selected" : ""}>Ocean Blue</option>
+                    <option value="velvet" ${state.musicSkin === "velvet" ? "selected" : ""}>Dark Velvet</option>
+                    <option value="minimal" ${state.musicSkin === "minimal" ? "selected" : ""}>Minimal</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Wallpaper Preset</label>
+                  <select id="s-wp" class="select">
+                    ${Object.entries(WALLPAPERS).map(([k, v]) => `<option value="${k}" ${state.wallpaperPreset === k && !state.customWallpaper ? "selected" : ""}>${escHtml(v.name)}</option>`).join("")}
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button class="btn" id="s-wp-upload">🖼 Upload Wallpaper (Pro)</button>
+                  <button class="btn" id="s-desktop-toggle">🖥 ${state.desktopMode ? "Matikan" : "Aktifkan"} Desktop Mode</button>
+                  <button class="btn" id="s-full-toggle">⛶ Fullscreen</button>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;">
+                  <input type="checkbox" id="s-pill" ${state.showGesturePill ? "checked" : ""} /> Tampilkan Gesture Pill bawah
+                </label>
+              `;
+              content.querySelector("#s-opacity").oninput = (e) => { state.glassOpacity = +e.target.value; content.querySelector("#lbl-op").textContent = Math.round(state.glassOpacity * 100) + "%"; applyAppearance(); saveState(); };
+              content.querySelector("#s-blur").oninput = (e) => { state.glassBlur = +e.target.value; content.querySelector("#lbl-bl").textContent = state.glassBlur + "px"; applyAppearance(); saveState(); };
+              content.querySelector("#s-mskin").onchange = (e) => { state.musicSkin = e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-wp").onchange = (e) => { state.customWallpaper = ""; state.wallpaperPreset = e.target.value; applyAppearance(); saveState(); };
+              content.querySelector("#s-wp-upload").onclick = () => { if (requirePro("Wallpaper Kustom")) document.getElementById("global-wp-input").click(); };
+              content.querySelector("#s-desktop-toggle").onclick = () => { toggleDesktopMode(); renderTab("tema"); };
+              content.querySelector("#s-full-toggle").onclick = () => toggleFullscreen();
+              content.querySelector("#s-pill").onchange = (e) => { state.showGesturePill = e.target.checked; applyAppearance(); saveState(); };
+            } else if (tab === "waktu") {
+              const t = state.time;
+              content.innerHTML = `
+                <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                  <label style="font-size:12px;font-weight:700;"><input type="checkbox" id="t-24h" ${t.is24h ? "checked" : ""} /> Format 24 Jam</label>
+                  <label style="font-size:12px;font-weight:700;"><input type="checkbox" id="t-sec" ${t.showSeconds ? "checked" : ""} /> Tampilkan Detik</label>
+                </div>
+                <div class="field"><label>Bahasa Tanggal</label>
+                  <select id="t-loc" class="select">
+                    <option value="id" ${t.locale === "id" ? "selected" : ""}>Indonesia</option>
+                    <option value="en" ${t.locale === "en" ? "selected" : ""}>English</option>
+                  </select>
+                </div>
+                <div class="field"><label>Nama Lokasi / Kota</label><input class="input" id="t-city" value="${escHtml(t.location)}" /></div>
+                <div class="field"><label>Label Cuaca</label><input class="input" id="t-weather" value="${escHtml(t.weather)}" /></div>
+                <div class="field"><label>Atur Waktu &amp; Tanggal Manual</label><input class="input" type="datetime-local" id="t-manual" /></div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin-bottom:10px;">
+                  <input type="checkbox" id="t-freeze" ${t.manualFrozen ? "checked" : ""} /> Bekukan jam pada waktu manual
+                </label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn btn-primary" id="t-apply-manual">Terapkan Manual</button>
+                  <button class="btn" id="t-reset">Reset ke Waktu Asli</button>
+                </div>
+              `;
+              content.querySelector("#t-24h").onchange = (e) => { t.is24h = e.target.checked; saveState(); updateClocks(); };
+              content.querySelector("#t-sec").onchange = (e) => { t.showSeconds = e.target.checked; saveState(); updateClocks(); };
+              content.querySelector("#t-loc").onchange = (e) => { t.locale = e.target.value; saveState(); updateClocks(); renderHomeGrid(); };
+              content.querySelector("#t-city").oninput = (e) => { t.location = e.target.value; saveState(); updateClocks(); };
+              content.querySelector("#t-weather").oninput = (e) => { t.weather = e.target.value; saveState(); updateClocks(); };
+              content.querySelector("#t-freeze").onchange = (e) => { t.manualFrozen = e.target.checked; saveState(); updateClocks(); };
+              content.querySelector("#t-apply-manual").onclick = () => {
+                const v = content.querySelector("#t-manual").value;
+                if (!v) return toast("Pilih tanggal & jam terlebih dahulu");
+                const ts = new Date(v).getTime();
+                t.manualEnabled = true; t.manualTimestamp = ts; t.manualOffsetMs = ts - Date.now();
+                saveState(); updateClocks(); renderHomeGrid(); toast("Waktu manual diterapkan!");
+              };
+              content.querySelector("#t-reset").onclick = () => {
+                t.manualEnabled = false; t.manualFrozen = false; t.manualTimestamp = null; t.manualOffsetMs = 0;
+                saveState(); updateClocks(); renderHomeGrid(); toast("Kembali ke waktu asli perangkat");
+              };
+            } else if (tab === "hyperos") {
+              const adbCmd = "adb shell settings put global policy_control immersive.full=*";
+              content.innerHTML = `
+                <p style="font-size:12px;line-height:1.5;margin-top:0;">
+                  Pada <strong>Poco F7 / HyperOS</strong>: jadikan <strong>Win FD Mobile</strong> sebagai peluncur utama dan aktifkan izin <em>Mendapatkan info daftar aplikasi</em> di Info Aplikasi agar seluruh ikon HP muncul lengkap.
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                  <button class="btn btn-primary" id="h-default">Set Launcher Default</button>
+                  <button class="btn" id="h-immersive">Full Screen</button>
+                  <button class="btn" id="h-appinfo">Info Aplikasi &amp; Izin</button>
+                </div>
+                <div class="field">
+                  <label>Perintah ADB Immersive (Sembunyikan Bar Bawah)</label>
+                  <div class="code-box">${adbCmd}</div>
+                  <button class="btn" id="h-copy" style="margin-top:6px;">Salin Perintah ADB</button>
+                </div>
+              `;
+              content.querySelector("#h-default").onclick = () => {
+                try { if (window.AndroidBridge?.openDefaultLauncherSettings) { window.AndroidBridge.openDefaultLauncherSettings(); return; } } catch (e) {}
+                toast("Tersedia saat berjalan di APK Android");
+              };
+              content.querySelector("#h-immersive").onclick = () => toggleFullscreen();
+              content.querySelector("#h-appinfo").onclick = () => {
+                try { if (window.AndroidBridge?.openAppInfo) { window.AndroidBridge.openAppInfo("com.ahmadfd.winfd"); return; } } catch (e) {}
+                toast("Tersedia saat berjalan di APK Android");
+              };
+              content.querySelector("#h-copy").onclick = () => { navigator.clipboard?.writeText(adbCmd).catch(() => {}); toast("Perintah ADB disalin!"); };
+            } else {
+              content.innerHTML = `
+                <div style="text-align:center;padding:8px 0;">
+                  <div style="font-size:20px;font-weight:700;">Win FD Mobile</div>
+                  <div style="font-size:12px;opacity:.8;margin-top:2px;">Windows 12 Live Bento Android Launcher</div>
+                  <div style="font-size:13px;font-weight:700;color:var(--accent);margin-top:6px;">by : ahmad fd</div>
+                  <div style="margin-top:12px;">
+                    <span class="tile-badge-dot ${state.license.pro ? "dot-pro" : "dot-trial"}"></span>
+                    <strong> Status: ${state.license.pro ? "PRO AKTIF" : "MODE TRIAL"}</strong>
+                  </div>
+                  <div style="font-size:11px;margin-top:6px;opacity:.8;">Device ID: ${escHtml(getDeviceId())}</div>
+                  <button class="btn btn-primary" id="a-open-lic" style="margin-top:12px;">Kelola Serial Number</button>
+                </div>
+              `;
+              content.querySelector("#a-open-lic").onclick = () => openLicenseWindow();
+            }
+          }
+          body.querySelectorAll(".tab-btn").forEach((b) => b.onclick = () => renderTab(b.dataset.tab));
+          renderTab(initialTab);
+        }, true);
+      }
+
+      /* ========== LICENSE WINDOW ========== */
+      function openLicenseWindow() {
+        const devId = getDeviceId();
+        createWindow("license", "🔑 Aktivasi Lisensi — 1 Perangkat", `
+          <div class="field"><label>Device ID Perangkat Ini</label>
+            <div style="display:flex;gap:6px;"><input class="input" value="${escHtml(devId)}" readonly /><button class="btn" id="lic-copy">Salin</button></div>
+          </div>
+          <div class="field"><label>Serial Number (Format: WINFD-XXXX-XXXX)</label>
+            <input class="input" id="lic-serial" placeholder="WINFD-2026-PRO1" value="${escHtml(state.license.serial || "")}" />
+          </div>
+          <div class="field"><label>URL Google Apps Script Validasi (Opsional)</label>
+            <input class="input" id="lic-url" placeholder="https://script.google.com/macros/s/.../exec" value="${escHtml(state.license.scriptUrl || "")}" />
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="lic-activate">Aktivasi Sekarang</button>
+            <button class="btn" id="lic-trial">Lanjut Mode Trial</button>
+          </div>
+          <p style="font-size:11px;opacity:.75;margin-top:10px;">Kunci uji coba lokal: <strong>WINFD-2026-PRO1</strong></p>
+        `, (body, win) => {
+          body.querySelector("#lic-copy").onclick = () => { navigator.clipboard?.writeText(devId).catch(() => {}); toast("Device ID disalin"); };
+          body.querySelector("#lic-trial").onclick = () => { win.remove(); openWindows.delete("license"); toast("Mode Trial aktif"); };
+          body.querySelector("#lic-activate").onclick = async () => {
+            const serial = body.querySelector("#lic-serial").value.trim().toUpperCase();
+            const url = body.querySelector("#lic-url").value.trim();
+            if (!serial) return toast("Masukkan serial number");
+            if (serial === "WINFD-2026-PRO1") {
+              state.license = { pro: true, serial, scriptUrl: url };
+              saveState(); applyAppearance(); renderHomeGrid();
+              toast("Aktivasi PRO Berhasil!"); win.remove(); openWindows.delete("license"); return;
+            }
+            if (url) {
+              try {
+                toast("Memverifikasi ke server...");
+                const res = await fetch(`${url}?action=verify&serial=${encodeURIComponent(serial)}&deviceId=${encodeURIComponent(devId)}`);
+                const data = await res.json();
+                if (data.valid || data.status === "ok" || data.success) {
+                  state.license = { pro: true, serial, scriptUrl: url };
+                  saveState(); applyAppearance(); renderHomeGrid();
+                  toast("Lisensi PRO Aktif!"); win.remove(); openWindows.delete("license");
+                } else toast(data.message || "Serial number tidak valid");
+              } catch (e) { toast("Gagal menghubungi server validasi"); }
+            } else toast("Serial tidak cocok (uji lokal: WINFD-2026-PRO1)");
+          };
+        });
+      }
+
+      /* ========== MUSIC LIBRARY WINDOW ========== */
+      function openMusicLibraryWindow() {
+        createWindow("musiclib", "🎵 Pustaka Musik — Win FD", `
+          <div class="tabs">
+            <button class="tab-btn active" data-t="local">Lokal / Demo</button>
+            <button class="tab-btn" data-t="audius">Audius API</button>
+            <button class="tab-btn" data-t="drive">Drive / JSON</button>
+            <button class="tab-btn" data-t="playlist">Playlist</button>
+          </div>
+          <div id="ml-content"></div>
+        `, (body) => {
+          const content = body.querySelector("#ml-content");
+          function render(tab) {
+            body.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.t === tab));
+            if (tab === "local") {
+              content.innerHTML = `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button class="btn btn-primary" id="ml-pick">+ Tambah MP3 Lokal</button>
+                  <button class="btn" id="ml-ytm">YT Music</button>
+                  <button class="btn" id="ml-sp">Spotify</button>
+                </div>
+                <div id="ml-list"></div>`;
+              content.querySelector("#ml-pick").onclick = () => document.getElementById("global-audio-input").click();
+              content.querySelector("#ml-ytm").onclick = () => launchExternalApp("com.google.android.apps.youtube.music", "https://music.youtube.com", "YT Music");
+              content.querySelector("#ml-sp").onclick = () => launchExternalApp("com.spotify.music", "https://open.spotify.com", "Spotify");
+              const list = content.querySelector("#ml-list");
+              tracks.forEach((tr, i) => {
+                const row = document.createElement("div");
+                row.className = "app-row";
+                row.innerHTML = `<span>${i === currentIdx && isPlaying ? "🔊" : "🎵"}</span><div style="flex:1;min-width:0;"><strong>${escHtml(tr.title)}</strong><div style="font-size:11px;opacity:.75;">${escHtml(tr.artist)}</div></div>`;
+                row.onclick = () => { playTrack(i); render("local"); };
+                list.appendChild(row);
+              });
+            } else if (tab === "audius") {
+              content.innerHTML = `
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <input class="input" id="au-q" placeholder="Cari musik legal indie (Audius)..." />
+                  <button class="btn btn-primary" id="au-go">Cari</button>
+                </div>
+                <div id="au-res" style="font-size:12px;">Masukkan kata kunci lalu tekan Cari.</div>`;
+              content.querySelector("#au-go").onclick = async () => {
+                const q = content.querySelector("#au-q").value.trim() || "lofi";
+                const resEl = content.querySelector("#au-res");
+                resEl.textContent = "Mencari di Audius API...";
+                try {
+                  const r = await fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&app_name=WinFDMobile`);
+                  const j = await r.json();
+                  const items = (j.data || []).slice(0, 8);
+                  if (!items.length) { resEl.textContent = "Tidak ditemukan."; return; }
+                  resEl.innerHTML = "";
+                  items.forEach((it) => {
+                    const d = document.createElement("div");
+                    d.className = "app-row";
+                    d.innerHTML = `<span>🎧</span><div style="flex:1;"><strong>${escHtml(it.title)}</strong><div style="font-size:11px;opacity:.75;">${escHtml(it.user?.name || "Indie Artist")}</div></div>`;
+                    d.onclick = () => {
+                      tracks.push({
+                        id: "au-" + it.id, title: it.title,
+                        artist: (it.user?.name || "Audius") + " • Audius Legal",
+                        source: "audius",
+                        url: `https://discoveryprovider.audius.co/v1/tracks/${it.id}/stream?app_name=WinFDMobile`
+                      });
+                      playTrack(tracks.length - 1); toast("Memutar dari Audius");
+                    };
+                    resEl.appendChild(d);
+                  });
+                } catch (e) { resEl.textContent = "Gagal memuat (offline/CORS). Gunakan Audio Lokal atau Demo."; }
+              };
+            } else if (tab === "drive") {
+              content.innerHTML = `
+                <div class="field"><label>Google Drive Apps Script URL (JSON Katalog)</label>
+                  <input class="input" id="dr-url" value="${escHtml(state.driveScriptUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" />
+                </div>
+                <button class="btn btn-primary" id="dr-load">Muat dari Drive (Pro)</button>
+                <p style="font-size:11px;opacity:.75;margin-top:8px;">Format JSON: array objek <code>[{title, artist, url}]</code>.</p>`;
+              content.querySelector("#dr-load").onclick = async () => {
+                if (!requirePro("Sinkronisasi Google Drive")) return;
+                const url = content.querySelector("#dr-url").value.trim();
+                state.driveScriptUrl = url; saveState();
+                if (!url) return toast("Masukkan URL Apps Script");
+                try {
+                  const r = await fetch(url);
+                  const arr = await r.json();
+                  if (Array.isArray(arr)) {
+                    arr.forEach((x) => tracks.push({ id: "dr-" + Math.random(), title: x.title || "Track", artist: x.artist || "My Drive", source: "drive", url: x.url }));
+                    toast(`${arr.length} lagu dimuat dari Drive!`);
+                  }
+                } catch (e) { toast("Gagal memuat JSON Drive"); }
+              };
+            } else {
+              content.innerHTML = `
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <input class="input" id="pl-name" placeholder="Nama playlist baru..." />
+                  <button class="btn btn-primary" id="pl-add">Buat</button>
+                </div>
+                <div id="pl-list"></div>`;
+              const list = content.querySelector("#pl-list");
+              state.playlists.forEach((p, idx) => {
+                const row = document.createElement("div");
+                row.className = "app-row";
+                row.innerHTML = `<span>📑</span><span style="flex:1;">${escHtml(p.name)} (${p.tracks.length})</span><button class="btn btn-sm">Hapus</button>`;
+                row.querySelector("button").onclick = (e) => {
+                  e.stopPropagation();
+                  if (!requirePro("Kelola Playlist")) return;
+                  state.playlists.splice(idx, 1); saveState(); render("playlist");
+                };
+                list.appendChild(row);
+              });
+              content.querySelector("#pl-add").onclick = () => {
+                if (!requirePro("Buat Playlist")) return;
+                const n = content.querySelector("#pl-name").value.trim();
+                if (!n) return;
+                state.playlists.push({ name: n, tracks: [] }); saveState(); render("playlist");
+              };
+            }
+          }
+          body.querySelectorAll(".tab-btn").forEach((b) => b.onclick = () => render(b.dataset.t));
+          render("local");
+        });
+      }
+
+      /* ========== MINI APPS ========== */
+      function openSocialHubWindow() {
+        createWindow("social", "🌐 Social Hub — Win FD", `
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+            ${SOCIAL_APPS.map((s) => `
+              <button class="btn" data-pkg="${escHtml(s.pkg)}" data-url="${escHtml(s.url)}" data-name="${escHtml(s.name)}" style="padding:14px;justify-content:flex-start;">
+                <span style="font-size:20px;">${s.emoji}</span>
+                <span>${escHtml(s.name)}</span>
+              </button>`).join("")}
+          </div>`, (body) => {
+          body.querySelectorAll("button").forEach((b) => {
+            b.onclick = () => launchExternalApp(b.dataset.pkg, b.dataset.url, b.dataset.name);
+          });
+        });
+      }
+
+      function stopCamera() {
+        if (activeCamStream) { activeCamStream.getTracks().forEach((t) => t.stop()); activeCamStream = null; }
+      }
+      function openCameraWindow() {
+        createWindow("camera", "📷 Camera", `
+          <video id="cam-video" autoplay playsinline style="width:100%;border-radius:14px;background:#0f172a;aspect-ratio:4/3;object-fit:cover;"></video>
+          <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
+            <button class="btn" id="cam-flip">🔄 Putar</button>
+            <button class="btn btn-primary" id="cam-snap">📸 Jepret</button>
+            <button class="btn" id="cam-native">Kamera HP</button>
+          </div>`, (body) => {
+          const video = body.querySelector("#cam-video");
+          async function start() {
+            stopCamera();
+            try {
+              activeCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: false });
+              video.srcObject = activeCamStream;
+            } catch (e) { toast("Izin kamera ditolak / gunakan Kamera HP"); }
+          }
+          start();
+          body.querySelector("#cam-flip").onclick = () => { camFacing = camFacing === "user" ? "environment" : "user"; start(); };
+          body.querySelector("#cam-snap").onclick = () => {
+            if (!activeCamStream) return toast("Kamera belum aktif");
+            const c = document.createElement("canvas");
+            c.width = video.videoWidth || 640; c.height = video.videoHeight || 480;
+            c.getContext("2d").drawImage(video, 0, 0);
+            state.photos.unshift({ id: Date.now(), url: c.toDataURL("image/png"), date: new Date().toLocaleString() });
+            saveState(); renderHomeGrid(); toast("Foto disimpan ke Galeri Live!");
+          };
+          body.querySelector("#cam-native").onclick = () => {
+            try { if (window.AndroidBridge?.openCamera) { window.AndroidBridge.openCamera(); return; } } catch (e) {}
+            launchExternalApp("com.android.camera", "", "Kamera Android");
+          };
+        });
+      }
+
+      function safeCalcEval(expr) {
+        const cleaned = expr.replace(/\s+/g, "");
+        if (!/^[0-9+\-*/.()]+$/.test(cleaned)) return "Error";
+        const tokens = cleaned.match(/(\d+(?:\.\d+)?|\.\d+|[+\-*/()])/g);
+        if (!tokens || tokens.join("") !== cleaned) return "Error";
+        let pos = 0;
+        function parseExpr() {
+          let v = parseTerm();
+          while (pos < tokens.length && (tokens[pos] === "+" || tokens[pos] === "-")) {
+            const op = tokens[pos++];
+            const r = parseTerm();
+            v = op === "+" ? v + r : v - r;
+          }
+          return v;
+        }
+        function parseTerm() {
+          let v = parseFactor();
+          while (pos < tokens.length && (tokens[pos] === "*" || tokens[pos] === "/")) {
+            const op = tokens[pos++];
+            const r = parseFactor();
+            v = op === "*" ? v * r : v / r;
+          }
+          return v;
+        }
+        function parseFactor() {
+          if (tokens[pos] === "+") { pos++; return parseFactor(); }
+          if (tokens[pos] === "-") { pos++; return -parseFactor(); }
+          if (tokens[pos] === "(") {
+            pos++;
+            const v = parseExpr();
+            if (tokens[pos] !== ")") throw new Error("Paren");
+            pos++;
+            return v;
+          }
+          const num = parseFloat(tokens[pos++]);
+          if (Number.isNaN(num)) throw new Error("Num");
+          return num;
+        }
+        try {
+          const res = parseExpr();
+          if (pos !== tokens.length || !Number.isFinite(res)) return "Error";
+          return String(Math.round(res * 1e10) / 1e10);
+        } catch (e) { return "Error"; }
+      }
+
+      function openCalcWindow() {
+        createWindow("calc", "🧮 Calculator", `
+          <input class="input" id="calc-disp" readonly value="0" style="text-align:right;font-size:22px;font-weight:700;" />
+          <div class="calc-grid">
+            ${["C","⌫","/","*","7","8","9","-","4","5","6","+","1","2","3","=","0","."].map((k) => `<button class="calc-btn" data-k="${k}">${k}</button>`).join("")}
+          </div>`, (body) => {
+          const disp = body.querySelector("#calc-disp");
+          body.querySelectorAll(".calc-btn").forEach((b) => {
+            b.onclick = () => {
+              const k = b.dataset.k;
+              if (k === "C") disp.value = "0";
+              else if (k === "⌫") disp.value = disp.value.length > 1 ? disp.value.slice(0, -1) : "0";
+              else if (k === "=") disp.value = safeCalcEval(disp.value);
+              else disp.value = disp.value === "0" || disp.value === "Error" ? k : disp.value + k;
+            };
+          });
+        });
+      }
+
+      function openNotesWindow() {
+        createWindow("notes", "📝 Notes / OneNote", `
+          <button class="btn btn-primary" id="n-new" style="margin-bottom:8px;">+ Catatan Baru</button>
+          <div id="n-list"></div>`, (body) => {
+          function render() {
+            const list = body.querySelector("#n-list");
+            list.innerHTML = "";
+            state.notes.forEach((n, i) => {
+              const box = document.createElement("div");
+              box.style.cssText = "padding:8px;border-radius:12px;background:rgba(255,255,255,0.56);margin-bottom:8px;";
+              box.innerHTML = `
+                <input class="input" value="${escHtml(n.title)}" style="font-weight:700;margin-bottom:4px;" />
+                <textarea class="textarea" rows="3">${escHtml(n.content)}</textarea>
+                <div style="text-align:right;margin-top:4px;"><button class="btn btn-danger btn-sm">Hapus</button></div>`;
+              box.querySelector("input").oninput = (e) => { n.title = e.target.value; saveState(); renderHomeGrid(); };
+              box.querySelector("textarea").oninput = (e) => { n.content = e.target.value; saveState(); };
+              box.querySelector("button").onclick = () => { state.notes.splice(i, 1); saveState(); render(); renderHomeGrid(); };
+              list.appendChild(box);
+            });
+          }
+          body.querySelector("#n-new").onclick = () => { state.notes.unshift({ id: Date.now(), title: "Catatan Baru", content: "" }); saveState(); render(); renderHomeGrid(); };
+          render();
+        });
+      }
+
+      function openExplorerWindow() {
+        createWindow("explorer", "📁 File Explorer", `
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+            <button class="btn" id="ex-apps">⊞ App HP (${androidApps.length})</button>
+            <button class="btn" id="ex-music">🎵 Musik (${tracks.length})</button>
+            <button class="btn" id="ex-notes">📝 Catatan (${state.notes.length})</button>
+            <button class="btn" id="ex-photos">🖼 Galeri (${state.photos.length})</button>
+            <button class="btn btn-primary" id="ex-pick" style="grid-column:1/-1;">📂 Pilih File Audio MP3</button>
+          </div>`, (body) => {
+          body.querySelector("#ex-apps").onclick = () => openAppDrawerWindow("hp");
+          body.querySelector("#ex-music").onclick = () => openMusicLibraryWindow();
+          body.querySelector("#ex-notes").onclick = () => openNotesWindow();
+          body.querySelector("#ex-photos").onclick = () => openGalleryWindow();
+          body.querySelector("#ex-pick").onclick = () => document.getElementById("global-audio-input").click();
+        });
+      }
+
+      function openGalleryWindow() {
+        createWindow("gallery", "🖼 Gallery / Photos", `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <button class="btn btn-primary" id="g-add-photo">+ Tambah Foto ke Galeri Live</button>
+            <button class="btn" id="g-add-wp">Upload Wallpaper (Pro)</button>
+            <button class="btn" id="g-native">Galeri HP</button>
+          </div>
+          <div id="g-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div>`, (body) => {
+          body.querySelector("#g-add-photo").onclick = () => document.getElementById("global-gal-input").click();
+          body.querySelector("#g-add-wp").onclick = () => { if (requirePro("Upload Wallpaper")) document.getElementById("global-wp-input").click(); };
+          body.querySelector("#g-native").onclick = () => {
+            try { if (window.AndroidBridge?.openGallery) { window.AndroidBridge.openGallery(); return; } } catch (e) {}
+            toast("Tersedia saat berjalan di APK Android");
+          };
+          const grid = body.querySelector("#g-grid");
+          if (!state.photos.length) {
+            grid.innerHTML = `<div style="grid-column:1/-1;opacity:.75;">Belum ada foto. Tambahkan dari HP atau jepret lewat Camera agar Galeri Live berputar otomatis!</div>`;
+            return;
+          }
+          state.photos.forEach((p, idx) => {
+            const card = document.createElement("div");
+            card.innerHTML = `<img src="${p.url}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;" /><div style="display:flex;gap:4px;margin-top:4px;"><button class="btn btn-sm" style="flex:1;">Set WP</button><button class="btn btn-danger btn-sm">✕</button></div>`;
+            card.querySelectorAll("button")[0].onclick = () => { state.customWallpaper = p.url; saveState(); applyAppearance(); toast("Wallpaper diperbarui!"); };
+            card.querySelectorAll("button")[1].onclick = () => { state.photos.splice(idx, 1); saveState(); renderHomeGrid(); openGalleryWindow(); };
+            grid.appendChild(card);
+          });
+        }, true);
+      }
+
+      function openCalendarWindow() {
+        const d = getCurrentDisplayDate();
+        const year = d.getFullYear(), month = d.getMonth();
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        createWindow("calendar", "📅 Calendar & Agenda", `
+          <div style="text-align:center;font-weight:700;margin-bottom:6px;">${escHtml(d.toLocaleDateString(state.time.locale === "en" ? "en-US" : "id-ID", { month: "long", year: "numeric" }))}</div>
+          <div class="cal-grid" style="font-size:11px;font-weight:700;opacity:.7;">
+            <span>M</span><span>S</span><span>S</span><span>R</span><span>K</span><span>J</span><span>S</span>
+          </div>
+          <div class="cal-grid" id="cal-days"></div>`, (body) => {
+          const grid = body.querySelector("#cal-days");
+          for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement("span"));
+          for (let day = 1; day <= daysInMonth; day++) {
+            const key = `${year}-${month + 1}-${day}`;
+            const cell = document.createElement("span");
+            cell.className = "cal-cell" + (day === d.getDate() ? " today" : "") + (state.events[key] ? " has-event" : "");
+            cell.textContent = day;
+            cell.onclick = () => {
+              const ev = prompt(`Agenda untuk ${key}:`, state.events[key] || "");
+              if (ev === null) return;
+              if (ev.trim()) state.events[key] = ev.trim(); else delete state.events[key];
+              saveState(); cell.classList.toggle("has-event", !!state.events[key]); renderHomeGrid();
+            };
+            grid.appendChild(cell);
+          }
+        }, true);
+      }
+
+      function openPhoneWindow() {
+        createWindow("phone", "📞 Phone Dialer", `
+          <input class="input" id="ph-num" placeholder="Masukkan nomor..." style="font-size:20px;text-align:center;margin-bottom:10px;" />
+          <div class="calc-grid" style="grid-template-columns:repeat(3,1fr);">
+            ${["1","2","3","4","5","6","7","8","9","*","0","#"].map((k) => `<button class="calc-btn" data-k="${k}">${k}</button>`).join("")}
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <button class="btn btn-primary" id="ph-call" style="flex:1;">Panggil</button>
+            <button class="btn" id="ph-native">Telepon HP</button>
+          </div>`, (body) => {
+          const inp = body.querySelector("#ph-num");
+          body.querySelectorAll(".calc-btn").forEach((b) => b.onclick = () => inp.value += b.dataset.k);
+          body.querySelector("#ph-call").onclick = () => { if (inp.value.trim()) window.location.href = `tel:${inp.value.trim()}`; };
+          body.querySelector("#ph-native").onclick = () => {
+            try { if (window.AndroidBridge?.openDialer) { window.AndroidBridge.openDialer(); return; } } catch (e) {}
+            window.location.href = "tel:";
+          };
+        });
+      }
+
+      function openTaskViewWindow() {
+        createWindow("taskview", "⧉ Task View — Aplikasi Aktif", `<div id="tv-list"></div>`, (body) => {
+          const list = body.querySelector("#tv-list");
+          if (openWindows.size <= 1) { list.innerHTML = "<p>Tidak ada jendela lain yang terbuka.</p>"; return; }
+          openWindows.forEach((win, id) => {
+            if (id === "taskview") return;
+            const row = document.createElement("div");
+            row.className = "app-row";
+            row.innerHTML = `<span style="flex:1;">${escHtml(win.querySelector(".win-titlebar span").textContent)}</span><button class="btn btn-danger btn-sm">Tutup</button>`;
+            row.onclick = () => { win.style.display = "flex"; win.style.zIndex = ++zCounter; };
+            row.querySelector("button").onclick = (e) => { e.stopPropagation(); win.remove(); openWindows.delete(id); openTaskViewWindow(); };
+            list.appendChild(row);
+          });
+        }, true);
+      }
+
+      /* ========== EVENT WIRING ========== */
+      document.getElementById("tb-start").onclick = () => toggleStartMenu(false);
+      document.getElementById("tb-apps").onclick = () => { closeStartMenu(); openAppDrawerWindow("hp"); };
+      document.getElementById("tb-search").onclick = () => { toggleStartMenu(false); setTimeout(() => document.getElementById("start-search").focus(), 140); };
+      document.getElementById("tb-taskview").onclick = () => openTaskViewWindow();
+      document.getElementById("tb-explorer").onclick = () => openExplorerWindow();
+      document.getElementById("tb-music").onclick = () => toggleStartMenu(true);
+      document.getElementById("tb-social").onclick = () => openSocialHubWindow();
+      document.getElementById("tb-edit").onclick = () => setEditMode(!editMode);
+      document.getElementById("tb-settings").onclick = () => openSettingsWindow("tampilan");
+
+      document.getElementById("et-add-app").onclick = () => openAppDrawerWindow("hp");
+      document.getElementById("et-add-builtin").onclick = () => openAppDrawerWindow("builtin");
+      document.getElementById("et-reset").onclick = () => {
+        state.homeTiles = structuredClone(DEFAULT_HOME_TILES);
+        saveState(); renderHomeGrid(); toast("Posisi tile direset ke default");
+      };
+      document.getElementById("et-done").onclick = () => setEditMode(false);
+
+      document.getElementById("btn-open-drawer").onclick = () => { closeStartMenu(); openAppDrawerWindow("hp"); };
+      document.getElementById("start-edit-btn").onclick = () => setEditMode(!editMode);
+      document.getElementById("start-profile-btn").onclick = () => openLicenseWindow();
+      document.getElementById("desktop-mode-btn").onclick = () => toggleDesktopMode();
+      document.getElementById("start-settings-btn").onclick = () => { closeStartMenu(); openSettingsWindow("tampilan"); };
+      document.getElementById("start-lock-btn").onclick = () => { closeStartMenu(); document.getElementById("lock-screen").classList.add("open"); };
+      document.getElementById("start-time-pill").onclick = () => { closeStartMenu(); openSettingsWindow("waktu"); };
+      document.getElementById("start-search").oninput = (e) => renderStartLists(e.target.value);
+      document.getElementById("btn-unlock").onclick = () => document.getElementById("lock-screen").classList.remove("open");
+      document.getElementById("gesture-pill").onclick = () => toggleStartMenu(false);
+
+      document.getElementById("tray-fullscreen").onclick = () => toggleFullscreen();
+      document.getElementById("desktop-tray").onclick = () => document.getElementById("quick-center").classList.toggle("open");
+      document.getElementById("qc-close").onclick = () => document.getElementById("quick-center").classList.remove("open");
+      document.getElementById("qc-desktop").onclick = () => { toggleDesktopMode(); document.getElementById("quick-center").classList.remove("open"); };
+      document.getElementById("qc-fullscreen").onclick = () => toggleFullscreen();
+      document.getElementById("qc-edit").onclick = () => { document.getElementById("quick-center").classList.remove("open"); setEditMode(true); };
+      document.getElementById("qc-settings").onclick = () => { document.getElementById("quick-center").classList.remove("open"); openSettingsWindow("tampilan"); };
+      document.getElementById("qc-notif").onclick = () => {
+        try { if (window.AndroidBridge?.openNotificationShade) { window.AndroidBridge.openNotificationShade(); return; } } catch (e) {}
+        toast("Panel notifikasi native (APK)");
+      };
+      document.getElementById("qc-wifi").onclick = () => {
+        try { if (window.AndroidBridge?.openWifiSettings) { window.AndroidBridge.openWifiSettings(); return; } } catch (e) {}
+        toast("Buka Wi-Fi melalui pengaturan HP");
+      };
+      document.getElementById("qc-bt").onclick = () => {
+        try { if (window.AndroidBridge?.openBluetoothSettings) { window.AndroidBridge.openBluetoothSettings(); return; } } catch (e) {}
+        toast("Buka Bluetooth melalui pengaturan HP");
+      };
+      document.getElementById("qc-sound").onclick = () => {
+        try { if (window.AndroidBridge?.openSoundSettings) { window.AndroidBridge.openSoundSettings(); return; } } catch (e) {}
+        toast("Buka Suara melalui pengaturan HP");
+      };
+      document.getElementById("qc-display").onclick = () => {
+        try { if (window.AndroidBridge?.openDisplaySettings) { window.AndroidBridge.openDisplaySettings(); return; } } catch (e) {}
+        toast("Buka Layar melalui pengaturan HP");
+      };
+      document.getElementById("qc-bright").oninput = (e) => {
+        state.brightness = +e.target.value;
+        document.getElementById("qc-bright-val").textContent = state.brightness + "%";
+        applyAppearance(); saveState();
+      };
+
+      /* Music Controls */
+      document.getElementById("btn-play").onclick = togglePlay;
+      document.getElementById("btn-next").onclick = nextTrack;
+      document.getElementById("btn-prev").onclick = prevTrack;
+      document.getElementById("btn-shuffle").onclick = () => { isShuffle = !isShuffle; updateMusicUI(); };
+      document.getElementById("btn-repeat").onclick = () => { isRepeat = !isRepeat; updateMusicUI(); };
+      document.getElementById("btn-wave").onclick = () => { showWave = !showWave; updateMusicUI(); if (showWave) drawWave(); };
+      document.getElementById("btn-mute").onclick = (e) => { audioEl.muted = !audioEl.muted; e.currentTarget.textContent = audioEl.muted ? "🔇" : "🔊"; };
+      document.getElementById("btn-music-lib").onclick = () => openMusicLibraryWindow();
+      document.getElementById("music-seek").oninput = (e) => {
+        const pct = +e.target.value / 100;
+        if (tracks[currentIdx]?.source === "demo") synthPos = pct * tracks[currentIdx].duration;
+        else if (audioEl.duration) audioEl.currentTime = pct * audioEl.duration;
+      };
+
+      /* File Pickers */
+      document.getElementById("global-audio-input").onchange = (e) => {
+        const files = Array.from(e.target.files || []);
+        files.forEach((f) => {
+          tracks.push({
+            id: "loc-" + Date.now() + Math.random(),
+            title: f.name.replace(/\.[^.]+$/, ""),
+            artist: "Audio Lokal", source: "local",
+            url: URL.createObjectURL(f)
+          });
+        });
+        if (files.length) { toast(`${files.length} lagu ditambahkan!`); playTrack(tracks.length - files.length); }
+      };
+      document.getElementById("global-wp-input").onchange = (e) => {
+        const f = e.target.files?.[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => { state.customWallpaper = r.result; saveState(); applyAppearance(); toast("Wallpaper kustom diterapkan!"); };
+        r.readAsDataURL(f);
+      };
+      document.getElementById("global-gal-input").onchange = (e) => {
+        const files = Array.from(e.target.files || []).slice(0, 6);
+        files.forEach((f) => {
+          const r = new FileReader();
+          r.onload = () => {
+            state.photos.unshift({ id: Date.now() + Math.random(), url: r.result, date: new Date().toLocaleString() });
+            saveState(); renderHomeGrid();
+          };
+          r.readAsDataURL(f);
+        });
+        if (files.length) toast(`${files.length} foto ditambahkan ke Galeri Live`);
+      };
+
+      /* Touch Gestures (Poco F7 / HyperOS friendly) */
+      let gStartX = 0, gStartY = 0, lastTap = 0;
+      const homeEl = document.getElementById("home-screen");
+      homeEl.addEventListener("touchstart", (e) => {
+        gStartX = e.touches[0].clientX; gStartY = e.touches[0].clientY;
+      }, { passive: true });
+      homeEl.addEventListener("touchend", (e) => {
+        if (editMode) return;
+        const dx = e.changedTouches[0].clientX - gStartX;
+        const dy = e.changedTouches[0].clientY - gStartY;
+        const w = window.innerWidth;
+        if (gStartY < 60 && dy > 70) document.getElementById("quick-center").classList.add("open");
+        else if (dy < -75) toggleStartMenu(false);
+        else if ((gStartX < 34 && dx > 70) || (gStartX > w - 34 && dx < -70)) window.WinFD.onBackPressed();
+      }, { passive: true });
+      homeEl.addEventListener("click", (e) => {
+        if (e.target.closest(".live-tile")) return;
+        const now = Date.now();
+        if (now - lastTap < 300 && !editMode) document.getElementById("lock-screen").classList.add("open");
+        lastTap = now;
+        closeStartMenu();
+      });
+
+      /* Voice Search */
+      document.getElementById("btn-voice-search").onclick = () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return toast("Pencarian suara tidak didukung di perangkat ini");
+        const rec = new SR(); rec.lang = "id-ID";
+        rec.onresult = (e) => {
+          const txt = e.results[0][0].transcript;
+          document.getElementById("start-search").value = txt;
+          renderStartLists(txt);
+        };
+        rec.start(); toast("Mendengarkan...");
+      };
+
+      /* ========== NATIVE KOTLIN CALLBACKS (DO NOT OVERWRITE AndroidBridge) ========== */
+      window.WinFD = {
+        setDesktopMode: (b) => toggleDesktopMode(!!b),
+        onHdmiChanged: (isConnected) => toggleDesktopMode(!!isConnected),
+        onBackPressed: () => {
+          if (document.getElementById("lock-screen").classList.contains("open")) {
+            document.getElementById("lock-screen").classList.remove("open"); return true;
+          }
+          if (document.getElementById("quick-center").classList.contains("open")) {
+            document.getElementById("quick-center").classList.remove("open"); return true;
+          }
+          if (editMode) { setEditMode(false); return true; }
+          if (openWindows.size > 0) {
+            const lastKey = Array.from(openWindows.keys()).pop();
+            if (lastKey === "camera") stopCamera();
+            openWindows.get(lastKey).remove(); openWindows.delete(lastKey); return true;
+          }
+          if (document.getElementById("start-menu").classList.contains("open")) {
+            closeStartMenu(); return true;
+          }
+          return false;
+        },
+        onHomePressed: () => {
+          document.getElementById("quick-center").classList.remove("open");
+          closeStartMenu();
+          if (editMode) setEditMode(false);
+          openWindows.forEach((w) => (w.style.display = "none"));
+        },
+        onAppsLoaded: (jsonOrArr) => {
+          try {
+            androidApps = normalizeApps(jsonOrArr);
+            document.getElementById("apps-badge-count").textContent = androidApps.length;
+            renderStartLists(document.getElementById("start-search").value);
+            renderHomeGrid();
+            setTimeout(hydrateVisibleAppIcons, 80);
+          } catch (e) {}
+        },
+        onBatteryUpdate: (level, isCharging) => {
+          batteryLevel = Math.round(level);
+          batteryCharging = !!isCharging;
+          updateClocks();
+        },
+        setImmersive: (b) => {
+          if (b) toast("Immersive Fullscreen aktif");
+        }
+      };
+
+      /* ========== INIT ========== */
+      applyAppearance();
+      renderHomeGrid();
+      renderStartLists();
+      updateMusicUI();
+      updateClocks();
+      setInterval(updateClocks, 1000);
+      setInterval(tickLiveTiles, 4200);
+
+      // Tarik daftar aplikasi, baterai, dan status HDMI langsung dari APK Android
+      loadInstalledAppsFromBridge(false);
+      try {
+        if (window.AndroidBridge?.isExternalDisplayConnected) {
+          if (window.AndroidBridge.isExternalDisplayConnected()) toggleDesktopMode(true);
+        }
+        if (window.AndroidBridge?.getBatteryLevel) {
+          const b = window.AndroidBridge.getBatteryLevel();
+          if (b >= 0) batteryLevel = b;
+        }
+        if (window.AndroidBridge?.isCharging) {
+          batteryCharging = !!window.AndroidBridge.isCharging();
+        }
+        updateClocks();
+      } catch (e) {}
+
+      if (navigator.getBattery) {
+        navigator.getBattery().then((bat) => {
+          batteryLevel = Math.round(bat.level * 100);
+          batteryCharging = bat.charging;
+          updateClocks();
+        }).catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
